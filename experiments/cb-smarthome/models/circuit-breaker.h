@@ -3,6 +3,7 @@
 
 #include "ns3/nstime.h"
 #include "ns3/simple-ref-count.h"
+#include "fallback-strategy.h"
 
 #include <string>
 
@@ -17,14 +18,16 @@ enum class CircuitBreakerState
 
 std::string state_name(CircuitBreakerState state); // Converte o estado para string
 
-class CircuitBreaker : public SimpleRefCount<CircuitBreaker>
-{
+class CircuitBreaker : public SimpleRefCount<CircuitBreaker>{
   public:
-    CircuitBreaker(Time open_state_duration,
-                   Time window_duration,
-                   double failure_rate_threshold,
-                   int minimum_number_of_calls,
-                   int permitted_calls_in_half_open);
+    CircuitBreaker(
+      Time open_state_duration,
+      Time window_duration,
+      double failure_rate_threshold,
+      int minimum_number_of_calls,
+      int permitted_calls_in_half_open,
+      Ptr<FallbackStrategy> fallback
+    );
 
     CircuitBreakerState get_state() const; // Estado atual.
     bool allow_request();                  // True se a chamada pode ser enviada.
@@ -48,6 +51,9 @@ class CircuitBreaker : public SimpleRefCount<CircuitBreaker>
     double failure_rate_threshold;    // Limite de taxa de falha (fração).
     int minimum_number_of_calls;      // Amostras mínimas em CLOSED para abrir.
     int permitted_calls_in_half_open; // Chamadas liberadas em HALF_OPEN.
+    int permitted_calls_used;         // Sondagens JÁ LIBERADAS em HALF_OPEN
+
+    Ptr<FallbackStrategy> m_fallback; // 
 };
 
 } // namespace ns3

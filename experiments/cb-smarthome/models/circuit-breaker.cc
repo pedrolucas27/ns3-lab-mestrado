@@ -29,7 +29,8 @@ namespace ns3{
           failed_calls(0),
           failure_rate_threshold(failure_rate_threshold),
           minimum_number_of_calls(minimum_number_of_calls),
-          permitted_calls_in_half_open(permitted_calls_in_half_open)
+          permitted_calls_in_half_open(permitted_calls_in_half_open),
+          permitted_calls_used(0)
     {
         window_start_time = Simulator::Now();
     }
@@ -69,6 +70,7 @@ namespace ns3{
     void CircuitBreaker::half_open(){
         state = CircuitBreakerState::HALF_OPEN;
         reset_window();
+        permitted_calls_used = 0;
     }
 
     // Contabiliza uma chamada já concluída (sucesso ou falha) e aplica a transição.
@@ -114,7 +116,9 @@ namespace ns3{
                 }
                 return false;
             case CircuitBreakerState::HALF_OPEN:
-                return total_calls < permitted_calls_in_half_open;
+                if (permitted_calls_used >= permitted_calls_in_half_open) return false;
+                permitted_calls_used++;
+                return true;
             default:
                 return false;
         }

@@ -8,6 +8,7 @@
 #include "ns3/event-id.h"
 #include "energy-buffer.h"
 #include "ns3/socket.h"
+#include "protocol.h"
 
 #include <vector>
 #include <string>
@@ -20,15 +21,6 @@ struct MetadataImage {
     double      timestamp;
 
     MetadataImage() : timestamp(-1.0) {}
-};
-
-// Estrutura que representa a resposta de uma requisição de imagem realizada pelo ISS.
-struct CameraResponse {
-    bool        success;
-    std::string image_id;
-    double      timestamp;
-
-    CameraResponse() : success(false), timestamp(-1.0) {}
 };
 
 // Classe que representa o sistema de câmera, incluindo a captura de imagens, armazenamento local, transmissao via socket UDP e gerenciamento de energia.
@@ -60,7 +52,7 @@ private:
 
     void handle_request(Ptr<Socket> socket);          // Callback: responde a requisição recebida
 
-    CameraResponse process_request();                 // Processa a request e retorna o resultado da captura
+    proto::CameraReply process_request(int request_id);   // Processa a request e retorna o resultado da captura
 
 public:
     static const int CAMERA_SERVER_PORT = 9000;

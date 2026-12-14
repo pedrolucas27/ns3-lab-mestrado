@@ -122,7 +122,7 @@ struct Request {
 // success = 0 e recusa explicita (sem imagem ou carga abaixo do limiar), nao
 // omissao: na omissao a camera nao envia nada e o chamador so ve o timeout.
 struct CameraReply {
-    int         request_id;   // eco do id da requisicao
+    int         request_id;   // id da requisicao
     bool        success;      // true se transmitiu uma imagem
     std::string image_id;     // vazio se !success
     double      timestamp;    // segundos; -1.0 se !success

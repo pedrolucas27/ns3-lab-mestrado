@@ -9,6 +9,7 @@
 #include "ns3/event-id.h"
 #include "camera-system.h"
 #include "protocol.h"
+#include "circuit-breaker.h"
 
 #include <vector>
 #include <map>
@@ -46,7 +47,7 @@ class IntegratedSurveillanceSystem : public SimpleRefCount<IntegratedSurveillanc
 
         double m_camera_timeout;                            // Tempo máximo de espera pela resposta de uma câmera (s).
 
-        int m_requests_sent;                                // Contador de requisições enviadas as câmeras; gera o camera_request_id.
+        int m_next_camera_request_id;                       // Contador que gera o camera_request_id de cada pedido às câmeras.
 
         std::map<int, PendingRequest> m_pending;            // Requisições do EES em atendimento, indexadas pelo request_id do EES.
         std::map<int, int> m_camera_to_request;             // camera_request_id -> request_id do EES que o originou.
@@ -56,7 +57,13 @@ class IntegratedSurveillanceSystem : public SimpleRefCount<IntegratedSurveillanc
 
         void query_next_camera(int ees_request_id);         // Consulta a próxima câmera da sequência, ou encerra se acabaram.
         void on_camera_timeout(int ees_request_id, int camera_request_id);          // A câmera não respondeu a tempo: aborta o atendimento.
-        void finish_request(int ees_request_id, const SurveillanceResult& result);   // Encerra o atendimento e responde ao EES. Único ponto de resposta.
+        void finish_request(int ees_request_id, const SurveillanceResult& result);  // Encerra o atendimento e responde ao EES. Único ponto de resposta.
+
+        // Agrega as respostas colhidas em UMA requisição e determina a localização do morador: vence a captura com timestamp mais recente.
+        SurveillanceResult compute_results(const std::vector<proto::CameraReply>& replies);
+
+        // Circuit Breaker - elemento inserido no cenário onde se encaixa no nó chamador
+        Ptr<CircuitBreaker> m_circuit_breaker;
 
     public:
         static const int ISS_SERVER_PORT = 8000;            // Porta em que o ISS atende as requisições do EES.
@@ -70,10 +77,9 @@ class IntegratedSurveillanceSystem : public SimpleRefCount<IntegratedSurveillanc
         void start();                                       // Cria e liga os sockets e resolve os endereços das câmeras.
         void stop();                                        // Cancela os timeouts pendentes e fecha os sockets.
 
-        // Agrega as respostas colhidas em UMA requisição e determina a localização do morador: vence a captura com timestamp mais recente.
-        SurveillanceResult compute_results(const std::vector<proto::CameraReply>& replies);
-
         Ptr<Node> get_node();                               // Retorna o nó associado ao ISS.
+
+        void set_circuit_breaker(Ptr<CircuitBreaker> circuit_breaker);
 };
 
 } // namespace ns3

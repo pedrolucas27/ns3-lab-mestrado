@@ -84,30 +84,33 @@ void CameraSystem::record_image() {
     m_recording_event = Simulator::Schedule(Seconds(m_recording_interval), &CameraSystem::record_image, this);
 }
 
-CameraResponse CameraSystem::process_request() {
-    CameraResponse result;
+proto::CameraReply CameraSystem::process_request(int request_id) {
+    proto::CameraReply reply;
 
     if (m_image_storage.empty()) {
         NS_LOG_WARN(m_camera_id << ": nenhuma imagem disponivel para transmissao.");
-        return result;
+        return reply;
     }
 
     double current_energy = m_energy_buffer->get_energy_amount();
     if ((current_energy - m_energy_per_transmission) < m_min_energy_threshold) {
         NS_LOG_WARN(m_camera_id << ": carga insuficiente para atender a solicitacao.");
-        return result;
+        return reply;
     }
 
     const MetadataImage& lastImage = m_image_storage.back();
-    result.success   = true;
-    result.image_id  = lastImage.image_id;
-    result.timestamp = lastImage.timestamp;
+    
+    reply.request_id = request_id;
+    reply.success    = true;
+    reply.image_id   = lastImage.image_id;
+    reply.timestamp  = lastImage.timestamp;
+    reply.location   = m_location;
 
     m_energy_buffer->consume_energy(m_energy_per_transmission);
 
     NS_LOG_INFO(m_camera_id << ": imagem transmitida " << lastImage.image_id << " em " << lastImage.timestamp << ".");
 
-    return result;
+    return reply;
 }
 
 void CameraSystem::handle_request(Ptr<Socket> socket) {
@@ -117,19 +120,11 @@ void CameraSystem::handle_request(Ptr<Socket> socket) {
     while ((packet = socket->RecvFrom(from))) {
         proto::Request request;
         if (!proto::Request::parse(proto::from_packet(packet), request)) {
-            NS_LOG_WARN(m_camera_id << ": requisicao malformada. Descartada.");
+            NS_LOG_WARN(m_camera_id << ": requisição malformada. Descartada.");
             continue;
         }
 
-        CameraResponse response_processed = process_request();
-
-        proto::CameraReply reply;
-        reply.request_id = request.request_id;
-        reply.success    = response_processed.success;
-        reply.image_id   = response_processed.image_id;
-        reply.timestamp  = response_processed.timestamp;
-        reply.location   = response_processed.success ? m_location : std::string();
-
+        proto::CameraReply reply = process_request(request.request_id);
         socket->SendTo(proto::to_packet(reply.serialize()), 0, from);
     }
 }
