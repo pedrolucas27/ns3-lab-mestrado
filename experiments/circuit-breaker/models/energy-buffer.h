@@ -56,6 +56,12 @@ class EnergyBuffer : public SimpleRefCount<EnergyBuffer> {
      */
     void set_max_energy(double capacity);
 
+    /**
+     * Obtém a capacidade máxima do buffer.
+     * @return Capacidade máxima (J).
+     */
+    double get_max_energy_amount() const;
+
   private:
     void update_min();
 

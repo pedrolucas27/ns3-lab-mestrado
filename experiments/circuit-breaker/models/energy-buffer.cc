@@ -63,4 +63,9 @@ void EnergyBuffer::set_max_energy(double capacity)
     }
 }
 
+double EnergyBuffer::get_max_energy_amount() const
+{
+    return max_energy;
+}
+
 } // namespace ns3
