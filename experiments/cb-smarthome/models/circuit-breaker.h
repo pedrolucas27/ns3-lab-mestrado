@@ -33,6 +33,15 @@ class CircuitBreaker : public SimpleRefCount<CircuitBreaker>{
     bool allow_request();                  // True se a chamada pode ser enviada.
     void register_result(bool failed);     // Contabiliza sucesso/falha e aplica transições.
 
+    
+    // Chamada bem-sucedida: contabiliza e entrega a resposta ao fallback (ex.: cache do masking).
+    void on_success(const std::string& camera_id, const proto::CameraReply& reply);
+
+    // Chamada falhou (REFUSED/TIMEOUT): contabiliza e devolve false (propague a falha).
+    // Chamada barrada pelo circuito aberto (OPEN_CIRCUIT): aplica o fallback.
+    // true -> 'out' tem a resposta substituta; false -> propague a falha.
+    bool on_failure(const FallbackContext& context, proto::CameraReply& out);
+
   private:
     void reset_window();              // Zera contadores e reinicia a janela de amostragem.
     bool is_window_expired();         // True se a janela de amostragem já expirou.

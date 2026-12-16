@@ -16,21 +16,25 @@ namespace ns3{
         }
     }
 
-    CircuitBreaker::CircuitBreaker(Time open_state_duration,
-                                   Time window_duration,
-                                   double failure_rate_threshold,
-                                   int minimum_number_of_calls,
-                                   int permitted_calls_in_half_open)
-        : state(CircuitBreakerState::CLOSED),
-          open_state_duration(open_state_duration),
-          window_duration(window_duration),
-          open_at(Seconds(0)),
-          total_calls(0),
-          failed_calls(0),
-          failure_rate_threshold(failure_rate_threshold),
-          minimum_number_of_calls(minimum_number_of_calls),
-          permitted_calls_in_half_open(permitted_calls_in_half_open),
-          permitted_calls_used(0)
+    CircuitBreaker::CircuitBreaker(
+        Time open_state_duration,
+        Time window_duration,
+        double failure_rate_threshold,
+        int minimum_number_of_calls,
+        int permitted_calls_in_half_open,
+        Ptr<FallbackStrategy> fallback)
+        :
+        state(CircuitBreakerState::CLOSED),
+        open_state_duration(open_state_duration),
+        window_duration(window_duration),
+        open_at(Seconds(0)),
+        total_calls(0),
+        failed_calls(0),
+        failure_rate_threshold(failure_rate_threshold),
+        minimum_number_of_calls(minimum_number_of_calls),
+        permitted_calls_in_half_open(permitted_calls_in_half_open),
+        permitted_calls_used(0),
+        m_fallback(fallback)
     {
         window_start_time = Simulator::Now();
     }
@@ -122,6 +126,22 @@ namespace ns3{
             default:
                 return false;
         }
+    }
+
+    void CircuitBreaker::on_success(const std::string& camera_id, const proto::CameraReply& reply){
+        register_result(false);
+        m_fallback->on_success(camera_id, reply);
+    }
+
+    // Fallback só com o circuito aberto (Seção 4.2 e Tabela 5 do artigo).
+    // Falhas reais (CLOSED ou sondagem em HALF_OPEN) são contabilizadas e propagadas ao chamador.
+    // Testa a causa, não o estado: a falha que acabou de abrir o circuito também é propagada.
+    bool CircuitBreaker::on_failure(const FallbackContext& context, proto::CameraReply& out){
+        if (context.cause != FailureCause::OPEN_CIRCUIT) {
+            register_result(true);
+            return false;
+        }
+        return m_fallback->execute(context, out);
     }
 
 } // namespace ns3
