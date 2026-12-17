@@ -10,7 +10,7 @@
 #include "camera-system.h"
 #include "protocol.h"
 #include "circuit-breaker.h"
-#include "simulation-metrics.h"
+#include "../simulation/simulation-metrics.h"
 
 #include <vector>
 #include <map>
@@ -45,7 +45,7 @@ class IntegratedSurveillanceSystem : public SimpleRefCount<IntegratedSurveillanc
         Ptr<Socket> m_client_socket;                        // Socket que atende o canal com as câmeras (CSs).
         std::vector<Ptr<CameraSystem>> m_camera_systems;    // Lista de câmeras associadas ao sistema de vigilância (ISS).
         std::vector<Ipv4Address> m_camera_addresses;        // Endereço das câmeras na rede, na mesma ordem de m_camera_systems.
-        std::vector<uint16_t> m_camera_ports;               // Porta de cada câmera (ou do gateway que a representa).
+        std::vector<uint16_t> m_camera_ports;               // Porta de cada câmera.
         Ptr<Node> m_gateway;                                // Se definido, as câmeras são chamadas via gateway.
 
         double m_camera_timeout;                            // Tempo máximo de espera pela resposta de uma câmera (s).

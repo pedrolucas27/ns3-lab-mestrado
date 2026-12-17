@@ -33,8 +33,6 @@ void IntegratedSurveillanceSystem::start() {
     m_client_socket->Bind();
     m_client_socket->SetRecvCallback(MakeCallback(&IntegratedSurveillanceSystem::handle_response, this));
 
-    // Na ordem do vetor, não de um mapa por IP: CS#1 tem de ser a primeira.
-    // Com gateway, a câmera i é chamada no gateway, porta GATEWAY_BASE_PORT + i.
     for (int i = 0; i < m_camera_systems.size(); ++i) {
         Ptr<Node> target = m_gateway ? m_gateway : m_camera_systems[i]->get_node();
         m_camera_addresses.push_back(target->GetObject<Ipv4>()->GetAddress(1, 0).GetLocal());

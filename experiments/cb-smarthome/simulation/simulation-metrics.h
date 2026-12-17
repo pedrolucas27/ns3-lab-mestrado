@@ -86,10 +86,10 @@ public:
     }
 
     static std::string csv_header() {
-        return "requests_sent,requests_success,requests_failed,requests_open_served,requests_open_failed,"
-               "availability,t_experiment_ms,t_available_ms,t_success_ms,t_error_ms,t_unavailable_ms,"
-               "requests_completed,response_avg_ms,response_std_ms,response_success_avg_ms,"
-               "failures_total,failures_timeout,failures_failfast,failure_pct,mtbf_ms,mtbf_timeout_ms,failure_rate_per_s";
+        return "req_enviadas,req_sucesso,req_falha,req_aberto_atendidas,req_aberto_falha,"
+               "disponibilidade,t_experimento_ms,t_sucesso_ms,t_erro_ms,t_indisponivel_ms,"
+               "req_respondidas,resposta_media_ms,resposta_desvio_ms,resposta_sucesso_media_ms,"
+               "falhas_total,falhas_timeout,falhas_rapidas,falhas_pct,mtbf_ms,mtbf_timeout_ms,taxa_falhas_por_s";
     }
 
     std::string csv_row() {
@@ -99,7 +99,7 @@ public:
         }
 
         double t_e = (m_end - m_start).GetMilliSeconds();
-        double t_a = m_t_success + m_t_error;
+        // Disponibilidade = T_sucesso / T: só conta o tempo em que o EES recebeu um resultado válido.
         double avg = m_completed ? m_rt_sum / m_completed : 0.0;
         double std = m_completed ? std::sqrt(std::max(0.0, m_rt_sumsq / m_completed - avg * avg)) : 0.0;
 
@@ -107,7 +107,7 @@ public:
         row << std::fixed << std::setprecision(3);
         row << requests_sent << "," << requests_success << "," << requests_failed << ","
             << requests_open_served << "," << requests_open_failed << ","
-            << (t_e > 0 ? t_a / t_e : 0.0) << "," << t_e << "," << t_a << ","
+            << (t_e > 0 ? m_t_success / t_e : 0.0) << "," << t_e << ","
             << m_t_success << "," << m_t_error << "," << m_t_unavailable << ","
             << m_completed << "," << avg << "," << std << ","
             << (m_success ? m_rt_success_sum / m_success : 0.0) << ","

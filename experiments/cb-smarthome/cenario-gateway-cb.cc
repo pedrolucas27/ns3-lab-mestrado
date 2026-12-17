@@ -150,7 +150,7 @@ int main(){
     NS_LOG_UNCOND("Combinações possíveis: " << combinations.size());
 
     std::ofstream results(results_csv);
-    results << "camera_scenario,iss_scenario,cb_scenario,ees_scenario," << SimulationMetrics::csv_header() << "\n";
+    results << "cenario_cameras,cenario_iss,cenario_cb,cenario_ees," << SimulationMetrics::csv_header() << "\n";
 
     for (int i = 0; i < (int) combinations.size(); i++){
         const ScenarioCombination& combination = combinations[i];
