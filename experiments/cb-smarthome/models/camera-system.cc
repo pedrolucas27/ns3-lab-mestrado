@@ -86,6 +86,7 @@ void CameraSystem::record_image() {
 
 proto::CameraReply CameraSystem::process_request(int request_id) {
     proto::CameraReply reply;
+    reply.request_id = request_id;   // Para o chamador casar a resposta.
 
     if (m_image_storage.empty()) {
         NS_LOG_WARN(m_camera_id << ": nenhuma imagem disponivel para transmissao.");
@@ -99,8 +100,7 @@ proto::CameraReply CameraSystem::process_request(int request_id) {
     }
 
     const MetadataImage& lastImage = m_image_storage.back();
-    
-    reply.request_id = request_id;
+
     reply.success    = true;
     reply.image_id   = lastImage.image_id;
     reply.timestamp  = lastImage.timestamp;
@@ -125,7 +125,10 @@ void CameraSystem::handle_request(Ptr<Socket> socket) {
         }
 
         proto::CameraReply reply = process_request(request.request_id);
-        socket->SendTo(proto::to_packet(reply.serialize()), 0, from);
+
+        // Sem energia ou sem imagem: omissão, a câmera não responde.
+        if (reply.success)
+            socket->SendTo(proto::to_packet(reply.serialize()), 0, from);
     }
 }
 

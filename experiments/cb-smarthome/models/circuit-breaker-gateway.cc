@@ -114,6 +114,11 @@ void CircuitBreakerGateway::on_timeout(int forward_id) {
 }
 
 void CircuitBreakerGateway::fail(const Forward& forward, FailureCause cause) {
+    if (m_metrics && cause == FailureCause::OPEN_CIRCUIT)
+        m_metrics->on_open_circuit_call(forward.iss_request_id);
+    if (m_metrics && cause == FailureCause::TIMEOUT)
+        m_metrics->on_timeout_call(forward.iss_request_id);
+
     const std::string camera_id = m_camera_systems[forward.camera]->get_camera_id();
 
     proto::CameraReply out;

@@ -12,6 +12,7 @@
 #include "camera-system.h"
 #include "circuit-breaker.h"
 #include "protocol.h"
+#include "simulation-metrics.h"
 
 #include <map>
 #include <vector>
@@ -36,14 +37,23 @@ class CircuitBreakerGateway : public SimpleRefCount<CircuitBreakerGateway> {
     std::vector<Ipv4Address> m_camera_addresses;          // Endereço de cada câmera, na ordem de m_camera_systems.
     std::vector<Ptr<Socket>> m_server_sockets;            // Sockets que atendem o ISS, um por câmera (porta base + índice).
     Ptr<Socket> m_client_socket;                          // Socket que consulta as câmeras.
+    
     double m_camera_timeout;                              // Espera máxima pela resposta da câmera (s).
+    
     int m_next_forward_id;                                // Gerador do id de cada pedido repassado a câmera.
+    
+    Ptr<SimulationMetrics> m_metrics;                     // Coletor de métricas (opcional).
+    
     std::map<int, Forward> m_forwards;                    // Pedidos repassados aguardando resposta (forward_id -> pedido).
 
     void handle_request(Ptr<Socket> socket);                        // Callback: recebe o pedido do ISS e repassa a câmera.
+    
     void handle_response(Ptr<Socket> socket);                       // Callback: recebe a resposta da câmera e devolve ao ISS.
+    
     void on_timeout(int forward_id);                                // A câmera não respondeu a tempo.
+    
     void fail(const Forward& forward, FailureCause cause);          // Aplica o fallback ou devolve a falha ao ISS.
+    
     void reply(const Forward& forward, proto::CameraReply reply);   // Envia a resposta ao ISS.
 
   public:
@@ -57,6 +67,8 @@ class CircuitBreakerGateway : public SimpleRefCount<CircuitBreakerGateway> {
     );
 
     void start();                                         // Cria e liga os sockets e resolve os endereços das câmeras.
+
+    void set_metrics(Ptr<SimulationMetrics> metrics) { m_metrics = metrics; }   // Liga o coletor de métricas
 
     void stop();                                          // Cancela os timeouts pendentes e fecha os sockets.
 };

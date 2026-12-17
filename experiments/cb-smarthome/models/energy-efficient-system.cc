@@ -57,6 +57,9 @@ void EnergyEfficientSystem::send_request() {
 
     NS_LOG_INFO("req=" << request_id << " enviada");
 
+    if (m_metrics)
+        m_metrics->on_sent(request_id);
+
     if (m_requests_sent < m_requests_total) {
         m_send_event = Simulator::Schedule(Seconds(m_request_interval), &EnergyEfficientSystem::send_request, this);
     }
@@ -78,6 +81,9 @@ void EnergyEfficientSystem::handle_response(Ptr<Socket> socket) {
             continue;
         }
         m_pending_request_id = 0;
+
+        if (m_metrics)
+            m_metrics->on_replied(reply.request_id, reply.success);
 
         if (!reply.success) {
             NS_LOG_WARN("ISS respondeu sem resultado válido à requisição " << reply.request_id << ".");

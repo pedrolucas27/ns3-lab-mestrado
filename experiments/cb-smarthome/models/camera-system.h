@@ -76,7 +76,7 @@ public:
 
     std::string get_camera_id();        // Retorna o ID da câmera
 
-    std::string get_location();         // Retorna a localizacao da câmera
+    std::string get_location();         // Retorna a localização da câmera
 
     Ptr<Node> get_node();               // Retorna o nó associado a câmera
 };

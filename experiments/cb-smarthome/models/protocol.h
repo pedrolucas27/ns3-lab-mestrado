@@ -119,8 +119,7 @@ struct Request {
 };
 
 // --- RES (CS -> ISS) --------------------------------------------------------
-// success = 0 e recusa explicita (sem imagem ou carga abaixo do limiar), nao
-// omissao: na omissao a camera nao envia nada e o chamador so ve o timeout.
+// A camera so responde com success = 1; sem imagem ou sem carga ela omite a resposta.
 struct CameraReply {
     int         request_id;   // id da requisicao
     bool        success;      // true se transmitiu uma imagem

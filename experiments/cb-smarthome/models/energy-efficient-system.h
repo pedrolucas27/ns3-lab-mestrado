@@ -29,6 +29,8 @@ class EnergyEfficientSystem : public SimpleRefCount<EnergyEfficientSystem> {
         int m_requests_sent;                                        // Contador de requisições enviadas.
         int m_pending_request_id;                                   // ID da requisição em voo (0 = nenhuma).
 
+        Ptr<SimulationMetrics> m_metrics;                           // Coletor de métricas (opcional).
+
         EventId m_send_event;                                       // Evento agendado para enviar a próxima requisição.
 
         void send_request();                                        // Envia uma requisição e agenda a próxima
@@ -47,6 +49,8 @@ class EnergyEfficientSystem : public SimpleRefCount<EnergyEfficientSystem> {
         void start();                                                   // Inicializa o sistema de eficiência energética, incluindo a configuração do socket e agendamento de eventos.
 
         void stop();                                                    // Para o sistema de eficiência energética, incluindo o fechamento do socket.
+
+        void set_metrics(Ptr<SimulationMetrics> metrics) { m_metrics = metrics; }   // Liga o coletor de métricas
 
         void handle_appliance_state_change(std::string location);       // Callback: recebe a notificação de mudança de estado de um aparelho e ajusta o consumo de energia com base na localização do morador.
 };
