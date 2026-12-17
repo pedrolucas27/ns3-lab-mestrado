@@ -82,13 +82,13 @@ void IntegratedSurveillanceSystem::query_next_camera(int ees_request_id) {
 
     PendingRequest& pending = it->second;
 
-    // Consultou todas as câmeras? Então computa o resultado e responde ao EES.
+    // Verifica se consultou todas as câmeras, então computa o resultado e responde ao EES.
     if (pending.next_camera >= m_camera_addresses.size()) {
         finish_request(ees_request_id, compute_results(pending.replies));
         return;
     }
 
-    // Circuito aberto: nem chama a câmera.
+    // Circuito aberto - não chama a câmera.
     if (m_circuit_breaker && !m_circuit_breaker->allow_request()) {
         on_camera_failure(ees_request_id, FailureCause::OPEN_CIRCUIT);
         return;
@@ -99,19 +99,15 @@ void IntegratedSurveillanceSystem::query_next_camera(int ees_request_id) {
     m_camera_to_request[camera_request_id] = ees_request_id;
 
     proto::Request request(camera_request_id);
-    m_client_socket->SendTo(proto::to_packet(request.serialize()), 0,
-        InetSocketAddress(m_camera_addresses[pending.next_camera], m_camera_ports[pending.next_camera]));
+    m_client_socket->SendTo(proto::to_packet(request.serialize()), 0, InetSocketAddress(m_camera_addresses[pending.next_camera], m_camera_ports[pending.next_camera]));
 
-    NS_LOG_INFO("ISS: req=" << ees_request_id << " -> "
-                << m_camera_systems[pending.next_camera]->get_camera_id()
-                << " cam_req=" << camera_request_id);
+    NS_LOG_INFO("ISS: req=" << ees_request_id << " -> " << m_camera_systems[pending.next_camera]->get_camera_id() << " cam_req=" << camera_request_id);
 
-    // Transforma a falta de resposta em falha observável.
-    pending.timeout = Simulator::Schedule(Seconds(m_camera_timeout),
-        &IntegratedSurveillanceSystem::on_camera_timeout, this, ees_request_id, camera_request_id);
+    // Agenda um timeout para a request.
+    pending.timeout = Simulator::Schedule(Seconds(m_camera_timeout), &IntegratedSurveillanceSystem::on_camera_timeout, this, ees_request_id, camera_request_id);
 }
 
-// Resposta de câmera: avança a sequência ou aborta o atendimento.
+// Resposta da câmera: avança a sequência ou aborta o atendimento.
 void IntegratedSurveillanceSystem::handle_response(Ptr<Socket> socket) {
     Ptr<Packet> packet;
     Address from;
@@ -129,18 +125,18 @@ void IntegratedSurveillanceSystem::handle_response(Ptr<Socket> socket) {
             NS_LOG_WARN("ISS: cam_req=" << reply.request_id << " sem pendência. Descartada.");
             continue;
         }
-        int ees_request_id = link->second;
         m_camera_to_request.erase(link);
 
-        if (m_metrics && m_metrics->take_open_circuit_call(reply.request_id))
+        int ees_request_id = link->second;
+
+        if (m_metrics->take_open_circuit_call(reply.request_id))
             m_metrics->on_open_circuit(ees_request_id);
 
         PendingRequest& pending = m_pending.at(ees_request_id);
         Simulator::Cancel(pending.timeout);
 
-        // Falha explícita só vem do gateway: recupera a causa real (timeout ou circuito aberto).
         if (!reply.success) {
-            bool timeout = m_metrics && m_metrics->take_timeout_call(reply.request_id);
+            bool timeout = m_metrics->take_timeout_call(reply.request_id);
             on_camera_failure(ees_request_id, timeout ? FailureCause::TIMEOUT : FailureCause::REFUSED);
             continue;
         }
@@ -159,26 +155,25 @@ void IntegratedSurveillanceSystem::accept_reply(int ees_request_id, const proto:
     query_next_camera(ees_request_id);
 }
 
-// Falha na câmera atual: se o CB devolver uma resposta (fallback), segue; senão aborta (Listing 1 do artigo).
+// Falha na câmera atual: se o CB devolver uma resposta (fallback), segue; senão aborta.
 void IntegratedSurveillanceSystem::on_camera_failure(int ees_request_id, FailureCause cause) {
-    if (m_metrics && cause == FailureCause::OPEN_CIRCUIT)
+    if (cause == FailureCause::OPEN_CIRCUIT)
         m_metrics->on_open_circuit(ees_request_id);
 
     PendingRequest& pending = m_pending.at(ees_request_id);
     const std::string camera_id = m_camera_systems[pending.next_camera]->get_camera_id();
 
-    proto::CameraReply fallback;
-    if (m_circuit_breaker && m_circuit_breaker->on_failure(FallbackContext{camera_id, cause, ees_request_id}, fallback)) {
+    proto::CameraReply out;
+    if (m_circuit_breaker && m_circuit_breaker->on_failure(FallbackContext{camera_id, cause, ees_request_id}, out)) {
         NS_LOG_INFO("ISS: req=" << ees_request_id << " fallback para " << camera_id << ".");
-        accept_reply(ees_request_id, fallback);
+        accept_reply(ees_request_id, out);
         return;
     }
 
     if (m_metrics)
         m_metrics->on_aborted(ees_request_id, cause == FailureCause::TIMEOUT);
 
-    NS_LOG_WARN("ISS: req=" << ees_request_id << " abortada, falha em " << camera_id
-                << " (causa " << static_cast<int>(cause) << "), coletadas=" << pending.replies.size());
+    NS_LOG_WARN("ISS: req=" << ees_request_id << " abortada, falha em " << camera_id << " (causa " << static_cast<int>(cause) << "), coletadas=" << pending.replies.size());
     finish_request(ees_request_id, SurveillanceResult());
 }
 

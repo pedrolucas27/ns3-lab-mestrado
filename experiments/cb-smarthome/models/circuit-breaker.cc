@@ -133,9 +133,6 @@ namespace ns3{
         m_fallback->on_success(camera_id, reply);
     }
 
-    // Fallback só com o circuito aberto (Seção 4.2 e Tabela 5 do artigo).
-    // Falhas reais (CLOSED ou sondagem em HALF_OPEN) são contabilizadas e propagadas ao chamador.
-    // Testa a causa, não o estado: a falha que acabou de abrir o circuito também é propagada.
     bool CircuitBreaker::on_failure(const FallbackContext& context, proto::CameraReply& out){
         if (context.cause != FailureCause::OPEN_CIRCUIT) {
             register_result(true);

@@ -17,12 +17,12 @@ namespace ns3 {
 // Métricas de uma execução, coletadas fora da rede (não alteram o tráfego).
 class SimulationMetrics : public SimpleRefCount<SimulationMetrics> {
 public:
-    // Classificação pelo mecanismo (ISS).
+    // Classificação de cada requisição ao ser encerrada pelo ISS (uma única categoria).
     int requests_sent = 0;           // Enviadas pelo EES
-    int requests_success = 0;        // Atendidas sem fallback
+    int requests_success = 0;        // Atendidas sem passar pelo circuito aberto
     int requests_failed = 0;         // Falharam sem passar pelo circuito aberto
-    int requests_open_served = 0;    // Atendidas pelo fallback com o circuito aberto
-    int requests_open_failed = 0;    // Falharam com o circuito aberto
+    int requests_open_served = 0;    // Passaram pelo circuito aberto e o fallback entregou resposta
+    int requests_open_failed = 0;    // Passaram pelo circuito aberto e não houve resposta substituta
 
     // EES enviou a requisição.
     void on_sent(int id) {
@@ -34,22 +34,27 @@ public:
         m_has_slot = true;
     }
 
-    // Gateway barrou a chamada à câmera (id da chamada do ISS).
+    // Causa de falha por chamada à câmera, quando o CB fica fora do ISS (no gateway).
+    // A resposta que chega ao ISS só traz success = 0, sem a causa; quem aplica o CB
+    // registra a causa aqui, pelo id da chamada do ISS, e o ISS a recupera ao receber
+    // a resposta. Com o CB dentro do ISS a causa já é conhecida e estes métodos não são usados.
+
+    // O CB barrou a chamada à câmera: circuito aberto, a câmera não foi chamada.
     void on_open_circuit_call(int call_id) { m_open_calls.insert(call_id); }
 
-    // ISS consulta se a chamada foi barrada no gateway.
+    // ISS: a chamada foi barrada pelo circuito aberto? Consome o registro.
     bool take_open_circuit_call(int call_id) { return m_open_calls.erase(call_id) > 0; }
 
-    // Gateway estourou o timeout da câmera (id da chamada do ISS).
+    // A câmera não respondeu dentro do timeout de quem a chamou.
     void on_timeout_call(int call_id) { m_timeout_calls.insert(call_id); }
 
-    // ISS consulta se a falha devolvida pelo gateway foi um timeout.
+    // ISS: a falha recebida foi um timeout da câmera? Consome o registro.
     bool take_timeout_call(int call_id) { return m_timeout_calls.erase(call_id) > 0; }
 
-    // A requisição passou pelo circuito aberto.
+    // Ao menos uma chamada desta requisição do EES foi barrada pelo circuito aberto.
     void on_open_circuit(int id) { m_open.insert(id); }
 
-    // ISS abortou a requisição; by_timeout indica se a causa foi o estouro do timeout.
+    // ISS abortou a requisição sem resposta substituta; by_timeout indica se a causa foi o estouro do timeout.
     void on_aborted(int id, bool by_timeout) { if (by_timeout) m_timeout.insert(id); }
 
     // ISS encerrou a requisição: classifica em uma única categoria.
@@ -155,8 +160,8 @@ private:
 
     std::map<int, Time> m_sent_at;   // Instante de envio por requisição
     std::set<int> m_open;            // Requisições que passaram pelo circuito aberto
-    std::set<int> m_open_calls;      // Chamadas barradas no gateway
-    std::set<int> m_timeout_calls;   // Chamadas que estouraram o timeout no gateway
+    std::set<int> m_open_calls;      // Chamadas à câmera barradas pelo circuito aberto (id da chamada do ISS)
+    std::set<int> m_timeout_calls;   // Chamadas à câmera que estouraram o timeout (id da chamada do ISS)
     std::set<int> m_timeout;         // Requisições abortadas por timeout
 
     Time m_start, m_end;             // Primeiro envio e última resposta do EES

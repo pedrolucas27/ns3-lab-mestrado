@@ -76,7 +76,7 @@ class IntegratedSurveillanceSystem : public SimpleRefCount<IntegratedSurveillanc
         IntegratedSurveillanceSystem(
             Ptr<Node> node,                                 // Nó da rede onde o ISS executa.
             std::vector<Ptr<CameraSystem>>& camera_systems, // Câmeras, NA ORDEM em que devem ser consultadas.
-            double camera_timeout                           // Espera máxima por câmera, em segundos (0.2 = 200 ms do artigo).
+            double camera_timeout                           // Espera máxima por câmera, em segundos (0.2 = 200 ms).
         );
 
         void start();                                       // Cria e liga os sockets e resolve os endereços das câmeras.
