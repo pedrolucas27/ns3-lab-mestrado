@@ -14,13 +14,11 @@ NS_LOG_COMPONENT_DEFINE("EnergyEfficientSystem");
 EnergyEfficientSystem::EnergyEfficientSystem(
     Ptr<Node> node,
     Ptr<IntegratedSurveillanceSystem> integrated_system,
-    std::vector<Appliance> appliances,
     int requests_total,
     double request_interval
 ):
     m_node(node),
     m_integrated_system(integrated_system),
-    m_appliances(appliances),
     m_requests_total(requests_total),
     m_request_interval(request_interval),
     m_requests_sent(0),
@@ -57,8 +55,7 @@ void EnergyEfficientSystem::send_request() {
 
     NS_LOG_INFO("req=" << request_id << " enviada");
 
-    if (m_metrics)
-        m_metrics->on_sent(request_id);
+    SimulationMetrics::on_sent();
 
     if (m_requests_sent < m_requests_total) {
         m_send_event = Simulator::Schedule(Seconds(m_request_interval), &EnergyEfficientSystem::send_request, this);
@@ -82,15 +79,10 @@ void EnergyEfficientSystem::handle_response(Ptr<Socket> socket) {
         }
         m_pending_request_id = 0;
 
-        if (m_metrics)
-            m_metrics->on_replied(reply.request_id, reply.success);
-
         if (!reply.success) {
             NS_LOG_WARN("ISS respondeu sem resultado válido à requisição " << reply.request_id << ".");
             continue;   
         }
-
-        handle_appliance_state_change(reply.location);
 
         NS_LOG_INFO("Morador em " << reply.location << " (visto em " << reply.last_seen << ", " << reply.cameras_reporting << " câmeras), requisição " << reply.request_id << " atendida.");
     }
@@ -99,13 +91,6 @@ void EnergyEfficientSystem::handle_response(Ptr<Socket> socket) {
         NS_LOG_INFO(m_requests_sent << " requisições concluídas.");
         
         Simulator::Stop();
-    }
-}
-
-void EnergyEfficientSystem::handle_appliance_state_change(std::string location) {
-    for (auto& appliance : m_appliances) {
-        bool new_state = (appliance.get_location() == location);
-        appliance.set_active(new_state);
     }
 }
 

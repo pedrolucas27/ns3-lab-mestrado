@@ -10,7 +10,6 @@
 #include "ns3/event-id.h"
 
 #include "integrated-surveillance-system.h"
-#include "appliance.h"
 
 
 namespace ns3 {
@@ -22,14 +21,11 @@ class EnergyEfficientSystem : public SimpleRefCount<EnergyEfficientSystem> {
         Ptr<Node> m_node;                                           // Nó associado ao componente na rede.
         Ptr<Socket> m_socket;                                       // Socket UDP cliente para enviar requisições ao ISS.
         Ptr<IntegratedSurveillanceSystem> m_integrated_system;      // ISS associado.
-        std::vector<Appliance> m_appliances;                        // Lista de aparelhos associados ao EES, representando os dispositivos que consomem energia.
 
         int m_requests_total;                                       // Número de requisições enviadas ao ISS.
         double m_request_interval;                                  // Intervalo entre requisições enviadas ao ISS.
         int m_requests_sent;                                        // Contador de requisições enviadas.
         int m_pending_request_id;                                   // ID da requisição em voo (0 = nenhuma).
-
-        Ptr<SimulationMetrics> m_metrics;                           // Coletor de métricas (opcional).
 
         EventId m_send_event;                                       // Evento agendado para enviar a próxima requisição.
 
@@ -41,7 +37,6 @@ class EnergyEfficientSystem : public SimpleRefCount<EnergyEfficientSystem> {
         EnergyEfficientSystem(
             Ptr<Node> node,
             Ptr<IntegratedSurveillanceSystem> integrated_system,
-            std::vector<Appliance> appliances,
             int requests_total,
             double request_interval
         );
@@ -49,10 +44,6 @@ class EnergyEfficientSystem : public SimpleRefCount<EnergyEfficientSystem> {
         void start();                                                   // Inicializa o sistema de eficiência energética, incluindo a configuração do socket e agendamento de eventos.
 
         void stop();                                                    // Para o sistema de eficiência energética, incluindo o fechamento do socket.
-
-        void set_metrics(Ptr<SimulationMetrics> metrics) { m_metrics = metrics; }   // Liga o coletor de métricas
-
-        void handle_appliance_state_change(std::string location);       // Callback: recebe a notificação de mudança de estado de um aparelho e ajusta o consumo de energia com base na localização do morador.
 };
 
 } // namespace ns3
