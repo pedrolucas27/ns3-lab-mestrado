@@ -90,11 +90,13 @@ proto::CameraReply CameraSystem::process_request(int request_id) {
 
     if (m_image_storage.empty()) {
         NS_LOG_WARN(m_camera_id << ": nenhuma imagem disponivel para transmissao.");
+        reply.success = false;
         return reply;
     }
 
     double current_energy = m_energy_buffer->get_energy_amount();
     if ((current_energy - m_energy_per_transmission) < m_min_energy_threshold) {
+        reply.success = false;
         NS_LOG_WARN(m_camera_id << ": carga insuficiente para atender a solicitacao.");
         return reply;
     }
