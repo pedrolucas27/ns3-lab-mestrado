@@ -8,14 +8,14 @@
 using namespace ns3;
 
 int main() {
-    const std::string base = "../experiments/cb-smarthome/";
+    const std::string BASE = "../experiments/cb-smarthome/";
 
-    auto cameras = SimulationConfig::load_camera_scenarios(base + "datasets/cameras.csv");
-    auto iss     = SimulationConfig::load_iss_scenarios(base + "datasets/iss.csv");
-    auto ees     = SimulationConfig::load_ees_scenarios(base + "datasets/ees.csv");
-    auto cb      = SimulationConfig::load_circuit_breaker_scenarios(base + "datasets/circuit-breaker.csv");
+    auto cameras = SimulationConfig::load_camera_scenarios(BASE + "datasets/cameras.csv");
+    auto iss     = SimulationConfig::load_iss_scenarios(BASE + "datasets/iss.csv");
+    auto ees     = SimulationConfig::load_ees_scenarios(BASE + "datasets/ees.csv");
+    auto cb      = SimulationConfig::load_circuit_breaker_scenarios(BASE + "datasets/circuit-breaker.csv");
 
-    std::ofstream results(base + "results.csv");
+    std::ofstream results(BASE + "results.csv");
     results << "cenario,cenario_cameras,cenario_iss,cenario_cb,cenario_ees,fallback,"
             << SimulationMetrics::csv_header() << "\n";
 
