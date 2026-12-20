@@ -1,5 +1,5 @@
-#ifndef SIMULATION_UTILS_H
-#define SIMULATION_UTILS_H
+#ifndef SIMULATION_FACTORY_H
+#define SIMULATION_FACTORY_H
 
 #include "ns3/core-module.h"
 #include "ns3/network-module.h"
@@ -14,10 +14,11 @@
 #include "../models/circuit-breaker/masking-fallback.h"
 #include "../models/circuit-breaker/circuit-breaker.h"
 #include "../models/circuit-breaker/circuit-policy.h"
-#include "../models/circuit-breaker/fallback-strategy.h"
 
 #include "../models/energy-buffer.h"
 #include "../models/remote-call-service.h"
+
+#include "simulation-metrics.h"
 
 #include <string>
 #include <vector>
@@ -124,4 +125,4 @@ inline Ptr<EnergyEfficientSystem> create_energy_efficient_system(
 
 } // namespace ns3
 
-#endif // SIMULATION_UTILS_H
+#endif // SIMULATION_FACTORY_H

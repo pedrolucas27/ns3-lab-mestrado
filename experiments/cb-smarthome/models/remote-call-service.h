@@ -9,7 +9,7 @@
 #include "ns3/socket.h"
 
 #include "components/camera-system.h"
-#include "protocol.h"
+#include "types.h"
 
 #include <cstddef>
 #include <functional>
@@ -18,9 +18,6 @@
 #include <vector>
 
 namespace ns3{
-
-// Resultado bruto de uma chamada individual.
-using CallResultCallback = std::function<void(bool timed_out, const proto::CameraReply& reply)>;
 
 // Serviço que faz a gestão das requests e o tratamento assincrono.
 class RemoteCallService : public SimpleRefCount<RemoteCallService>{
@@ -49,12 +46,6 @@ class RemoteCallService : public SimpleRefCount<RemoteCallService>{
     std::string target_id(int target_index) const;
 
   private:
-    /// Chamada em voo, aguardando resposta ou expiração do prazo.
-    struct PendingCall{
-        CallResultCallback on_result; // Continuação, invocada exatamente uma vez.
-        EventId timeout;              // Evento de prazo, cancelado se a resposta chegar.
-    };
-
     void handle_response(Ptr<Socket> socket);
     void on_timeout(int call_id);
 

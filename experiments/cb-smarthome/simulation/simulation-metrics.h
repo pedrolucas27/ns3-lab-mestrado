@@ -5,7 +5,7 @@
 #include <string>
 #include <map>
 
-#include "../models/protocol.h"
+#include "../models/types.h"
 
 namespace ns3 {
 
@@ -16,27 +16,37 @@ class SimulationMetrics {
         std::map<int, double> m_response_times_ms;
 
         int m_requests_sent = 0;
-        int m_requests_success = 0;     // Resultado válido, só com respostas das câmeras.
-        int m_requests_degraded = 0;    // Resposta com ao menos uma resposta de fallback.
-        int m_requests_failed = 0;      // Sem resultado válido (inclui requisições sem resposta).
+        int m_requests_success = 0;         // Resultado válido, só com respostas das câmeras.
+        int m_requests_degraded = 0;        // Resposta com ao menos uma resposta de fallback.
+        int m_requests_failed = 0;          // Sem resultado válido (inclui requisições sem resposta).
+        int m_requests_unanswered = 0;      // Enviadas que nunca receberam resposta (subconjunto de falha).
 
-        double m_tx_success = 0;        // Taxa de requisições processadas com sucesso.
-        double m_tx_failed = 0;         // Taxa de requisições que tiveram como retorno falha.
-        double m_tx_degraded = 0;       // Taxa de requisições que tiveram resposta degradada.
+        double m_tx_success = 0;            // Taxa de requisições processadas com sucesso.
+        double m_tx_failed = 0;             // Taxa de requisições que tiveram como retorno falha.
+        double m_tx_degraded = 0;           // Taxa de requisições que tiveram resposta degradada.
+        double m_tx_unanswered = 0;         // Taxa de requisições que ficaram sem resposta.
 
-        double m_rt_mean_ms = 0;        // Tempo médio de resposta das requisições (ms).
+        double m_rt_mean_ms = 0;            // Tempo médio de resposta das requisições respondidas (ms).
+        double m_rt_mean_success_ms = 0;    // Tempo médio das requisições com sucesso (ms).
+        double m_rt_mean_degraded_ms = 0;   // Tempo médio das requisições degradadas (ms).
+        double m_rt_mean_failed_ms = 0;     // Tempo médio das requisições com falha respondida (ms).
 
-        Time m_pending_sent_at;         // Instante de envio da requisição pendente.
+        Time m_pending_sent_at;             // Instante de envio da requisição pendente.
 
     public:
         static std::string csv_header() {
-            return "req_enviadas,req_sucesso,req_degradadas,req_falha,tx_req_sucesso,tx_req_degradadas,tx_req_falha,tr_medio_ms";
+            return "req_enviadas,req_sucesso,req_degradadas,req_falha,req_sem_resposta,"
+                   "tx_req_sucesso,tx_req_degradadas,tx_req_falha,tx_req_sem_resposta,"
+                   "tr_medio_ms,tr_medio_sucesso_ms,tr_medio_degradadas_ms,tr_medio_falha_ms";
         }
 
         std::string csv_row() const {
             std::ostringstream row;
-            row << m_requests_sent << "," << m_requests_success << "," << m_requests_degraded << "," << m_requests_failed 
-            << "," << m_tx_success << "," << m_tx_degraded << "," << m_tx_failed << "," << m_rt_mean_ms;
+            row << m_requests_sent << "," << m_requests_success << "," << m_requests_degraded
+                << "," << m_requests_failed << "," << m_requests_unanswered
+                << "," << m_tx_success << "," << m_tx_degraded << "," << m_tx_failed << "," << m_tx_unanswered
+                << "," << m_rt_mean_ms << "," << m_rt_mean_success_ms
+                << "," << m_rt_mean_degraded_ms << "," << m_rt_mean_failed_ms;
 
             return row.str();
         }
@@ -54,31 +64,59 @@ class SimulationMetrics {
 
         // Processa as respostas armazenadas após o envio de todas as requisições.
         void process_results() {
-            
-            // Totaliza métricas básicas
+            m_requests_success = m_requests_degraded = m_requests_failed = m_requests_unanswered = 0;
+            m_tx_success = m_tx_degraded = m_tx_failed = m_tx_unanswered = 0;
+            m_rt_mean_ms = m_rt_mean_success_ms = m_rt_mean_degraded_ms = m_rt_mean_failed_ms = 0;
+
+            double sum_time_success = 0;
+            double sum_time_degraded = 0;
+            double sum_time_failed = 0;
+
+            // Totaliza as respostas recebidas e acumula os tempos por categoria.
             for (const auto& [request_id, reply] : m_results) {
-                if (reply.degraded_result) { m_requests_degraded++; }
-                else if (reply.success)    { m_requests_success++; }
-                else                       { m_requests_failed++; }
+                const double rt_ms = m_response_times_ms.at(request_id);
+
+                if (reply.degraded_result) {
+                    m_requests_degraded++;
+                    sum_time_degraded += rt_ms;
+                } else if (reply.success) {
+                    m_requests_success++;
+                    sum_time_success += rt_ms;
+                } else {
+                    m_requests_failed++;
+                    sum_time_failed += rt_ms;
+                }
             }
 
-            // Requisições enviadas que nunca receberam resposta contam como falha.
-            const int unanswered = m_requests_sent - static_cast<int>(m_results.size());
-            if (unanswered > 0) { m_requests_failed += unanswered; }
+            // Médias calculadas
+            if (m_requests_success > 0) { 
+                m_rt_mean_success_ms = sum_time_success / m_requests_success;  
+            }
+            if (m_requests_degraded > 0) { 
+                m_rt_mean_degraded_ms = sum_time_degraded / m_requests_degraded; 
+            }
+            if (m_requests_failed > 0) { 
+                m_rt_mean_failed_ms = sum_time_failed / m_requests_failed;   
+            }
+
+            if (!m_results.empty()) {
+                m_rt_mean_ms = (sum_time_success + sum_time_degraded + sum_time_failed) / m_results.size();
+            }
+
+            // Requisições enviadas que nunca receberam resposta: métrica própria e também falha.
+            m_requests_unanswered = m_requests_sent - static_cast<int>(m_results.size());
+            /*
+            if (m_requests_unanswered > 0) {
+                m_requests_failed += m_requests_unanswered;
+            }*/
 
             // Calcula taxas de distribuição entre os tipos de respostas.
             if (m_requests_sent > 0) {
                 const double sent = static_cast<double>(m_requests_sent);
-                m_tx_success  = m_requests_success  / sent;
-                m_tx_degraded = m_requests_degraded / sent;
-                m_tx_failed   = m_requests_failed   / sent;
-            }
-
-            // Calcula o tempo médio de respostas das requisições.
-            if (!m_response_times_ms.empty()) {
-                double sum = 0;
-                for (const auto& [request_id, ms] : m_response_times_ms) sum += ms;
-                m_rt_mean_ms = sum / m_response_times_ms.size();
+                m_tx_success    = m_requests_success    / sent;
+                m_tx_degraded   = m_requests_degraded   / sent;
+                m_tx_failed     = m_requests_failed     / sent;
+                m_tx_unanswered = m_requests_unanswered / sent;
             }
         }
 };

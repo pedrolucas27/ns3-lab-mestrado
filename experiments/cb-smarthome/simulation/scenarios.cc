@@ -1,5 +1,5 @@
 #include "scenarios.h"
-#include "utils.h"
+#include "factory.h"
 
 #include "ns3/core-module.h"
 #include "ns3/network-module.h"
@@ -134,7 +134,7 @@ void execute_gateway_cb(
     Ptr<CircuitBreakerGateway> gateway = create_circuit_breaker_gateway(nodes.Get(5), circuit_breaker);
 
     Ptr<IntegratedSurveillanceSystem> iss = create_integrated_surveillance_system(nodes.Get(3), BreakerDeployment::GATEWAY_NODE);
-    iss->set_gateway(nodes.Get(5), Seconds(iss_config.camera_timeout));
+    iss->set_gateway(gateway, Seconds(iss_config.camera_timeout));
 
     Ptr<EnergyEfficientSystem> ees = create_energy_efficient_system(nodes.Get(4), iss, ees_config.requests_total, ees_config.request_interval, metrics);
 

@@ -1,5 +1,5 @@
 #include "camera-system.h"
-#include "../protocol.h"
+#include "../types.h"
 
 #include "ns3/log.h"
 #include "ns3/core-module.h"

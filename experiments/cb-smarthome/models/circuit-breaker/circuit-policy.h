@@ -3,21 +3,11 @@
 
 #include "ns3/nstime.h"
 
+#include "../types.h"
+
 #include <string>
 
 namespace ns3{
-
-enum class CircuitBreakerState {
-    CLOSED,   
-    OPEN,     
-    HALF_OPEN 
-};
-
-// Resultado de uma chamada individual.
-enum class CallOutcome {
-    SUCCESS,
-    FAILURE
-};
 
 std::string state_name(CircuitBreakerState state);
 

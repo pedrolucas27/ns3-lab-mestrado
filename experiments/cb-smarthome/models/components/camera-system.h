@@ -8,20 +8,12 @@
 #include "ns3/event-id.h"
 #include "ns3/socket.h"
 #include "../energy-buffer.h"
-#include "../protocol.h"
+#include "../types.h"
 
 #include <vector>
 #include <string>
 
 namespace ns3 {
-
-// Estrutura que representa os metadados de uma imagem capturada pela câmera, incluindo o ID da imagem e o timestamp da captura.
-struct MetadataImage {
-    std::string image_id;
-    double      timestamp;
-
-    MetadataImage() : timestamp(-1.0) {}
-};
 
 // Classe que representa o sistema de câmera, incluindo a captura de imagens, armazenamento local, transmissao via socket UDP e gerenciamento de energia.
 class CameraSystem : public SimpleRefCount<CameraSystem> {

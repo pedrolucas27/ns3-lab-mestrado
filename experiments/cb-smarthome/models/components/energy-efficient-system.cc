@@ -1,5 +1,5 @@
 #include "energy-efficient-system.h"
-#include "../protocol.h"
+#include "../types.h"
 
 #include "ns3/log.h"
 #include "ns3/ipv4.h"
@@ -84,13 +84,6 @@ void EnergyEfficientSystem::handle_response(Ptr<Socket> socket) {
         const double response_time_ms = (Simulator::Now() - m_pending_sent_at).GetSeconds() * 1000.0;
 
         m_metrics.add_result(reply.request_id, reply, response_time_ms);
-
-        if (!reply.success) {
-            NS_LOG_WARN("ISS respondeu sem resultado válido à requisição " << reply.request_id << ".");
-            continue;   
-        }
-
-        NS_LOG_INFO("Morador em " << reply.location << " - requisição " << reply.request_id << " atendida.");
     }
 
     if(m_requests_sent >= m_requests_total && m_pending_request_id == 0){

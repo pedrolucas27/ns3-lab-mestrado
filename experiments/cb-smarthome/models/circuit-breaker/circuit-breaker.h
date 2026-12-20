@@ -5,7 +5,7 @@
 
 #include "circuit-policy.h"
 #include "fallback-strategy.h"
-#include "../protocol.h"
+#include "../types.h"
 #include "../remote-call-service.h"
 
 #include <cstddef>
@@ -15,29 +15,10 @@
 
 namespace ns3{
 
-// Resultado de um ciclo completo: o que o CB devolve ao ISS por requisição do EES.
-struct CameraSetReply {
-    int request_id;                          // Id da request do chamador (ISS).
-    bool success;                            // Status da requisição as câmeras.
-    bool degraded;                           // Status que indica uma resposta degradada.
-    std::vector<proto::CameraReply> replies; // Conjunto de respostas das câmeras.
-};
-
-using CycleCallback = std::function<void(const CameraSetReply&)>;
-
 /* Orquestra as requisições as câmeras, define a política de execução e o fallback, 
 e reúne os resultados do ciclo das câmeras para o ISS.*/
 class CircuitBreaker : public SimpleRefCount<CircuitBreaker> {
     private:
-        // Ciclo em andamento: uma requisição do ISS e as chamadas que ela gerou.
-        struct PendingCycle{
-            int request_id;                             // Id da requisição referente ao ISS.
-            CycleCallback on_reply;                     // Callback que inicia a execução de um ciclo de chamadas.
-            std::vector<proto::CameraReply> replies;    // Resposta de cada câmera, por índice.
-            int outstanding;                            // Câmeras que ainda não responderam.
-            std::vector<int> in_flight;                 // Chamadas em voo, canceladas se o ciclo terminar antes.
-        };
-
         using CycleIterator = std::map<int, PendingCycle>::iterator;
 
         

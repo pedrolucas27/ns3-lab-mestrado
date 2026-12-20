@@ -32,9 +32,18 @@ void IntegratedSurveillanceSystem::set_camera_caller(Ptr<RemoteCallService> came
     m_camera_caller = camera_caller;
 }
 
-void IntegratedSurveillanceSystem::set_gateway(Ptr<Node> gateway_node, Time timeout){
-    m_gateway_node = gateway_node;
+void IntegratedSurveillanceSystem::set_gateway(Ptr<CircuitBreakerGateway> cb_gateway, Time timeout){
+    m_cb_gateway = cb_gateway;
     m_gateway_timeout = timeout;
+}
+
+// Sorteia a câmera que "viu" o morador e devolve o cômodo dela.
+std::string simulate_location(const std::vector<proto::CameraReply>& cameras_replies){
+    if (cameras_replies.empty()) return "not detected";
+
+    static thread_local std::mt19937 gen{std::random_device{}()};
+    std::uniform_int_distribution<int> comodo(0, static_cast<int>(cameras_replies.size()) - 1);
+    return cameras_replies[comodo(gen)].location;
 }
 
 void IntegratedSurveillanceSystem::start() {
@@ -42,35 +51,35 @@ void IntegratedSurveillanceSystem::start() {
     m_server_socket->Bind(InetSocketAddress(Ipv4Address::GetAny(), ISS_SERVER_PORT));
     m_server_socket->SetRecvCallback(MakeCallback(&IntegratedSurveillanceSystem::handle_request, this));
 
-    if(BreakerDeployment::NONE == m_breaker_deployment) m_camera_caller->start();
-    else if (BreakerDeployment::CALLER_NODE == m_breaker_deployment) m_circuit_breaker->start();
-    else {
-        m_gateway_address = m_gateway_node->GetObject<Ipv4>()->GetAddress(1, 0).GetLocal();
+    if(BreakerDeployment::GATEWAY_NODE == m_breaker_deployment){
+        // Cria um socket cliente no ISS para estabelecer a comunicação com o Gateway.
         m_gateway_socket = Socket::CreateSocket(m_node, UdpSocketFactory::GetTypeId());
         m_gateway_socket->Bind();
         m_gateway_socket->SetRecvCallback(MakeCallback(&IntegratedSurveillanceSystem::handle_gateway_response, this));
-    };
+    }
+
+    if(BreakerDeployment::NONE == m_breaker_deployment) m_camera_caller->start();
+
+    if (BreakerDeployment::CALLER_NODE == m_breaker_deployment) m_circuit_breaker->start();
 }
 
 void IntegratedSurveillanceSystem::stop(){
-    if(BreakerDeployment::NONE == m_breaker_deployment) m_camera_caller->stop();
-    else if (BreakerDeployment::CALLER_NODE == m_breaker_deployment) m_circuit_breaker->stop();
-    else {
+    if(BreakerDeployment::GATEWAY_NODE == m_breaker_deployment){
         for (auto& entry : m_gateway_calls) Simulator::Cancel(entry.second.timeout);
         m_gateway_calls.clear();
 
-        if (m_gateway_socket){
-            m_gateway_socket->SetRecvCallback(MakeNullCallback<void, Ptr<Socket>>());
-            m_gateway_socket->Close();
-        }
-    };
+        m_gateway_socket->SetRecvCallback(MakeNullCallback<void, Ptr<Socket>>());
+        m_gateway_socket->Close();
+    }
+
+    if(BreakerDeployment::NONE == m_breaker_deployment) m_camera_caller->stop();
+    
+    if (BreakerDeployment::CALLER_NODE == m_breaker_deployment) m_circuit_breaker->stop();
 
     m_cycles.clear();
 
-    if (m_server_socket){
-        m_server_socket->SetRecvCallback(MakeNullCallback<void, Ptr<Socket>>());
-        m_server_socket->Close();
-    }
+    m_server_socket->SetRecvCallback(MakeNullCallback<void, Ptr<Socket>>());
+    m_server_socket->Close();
 }
 
 void IntegratedSurveillanceSystem::handle_request(Ptr<Socket> socket){
@@ -94,23 +103,23 @@ void IntegratedSurveillanceSystem::start_cycle(int ees_request_id, const Address
         start_direct_cycle(ees_request_id, ees_address);
 
     } else if (BreakerDeployment::CALLER_NODE == m_breaker_deployment){
-        m_circuit_breaker->call(ees_request_id, [this, ees_request_id, ees_address](const CameraSetReply& result) {
-            std::vector<std::string> locations; // Cômodo informado por cada câmera.
-            for (const proto::CameraReply& reply : result.replies) locations.push_back(reply.location);
+        m_circuit_breaker->call(ees_request_id, [this, ees_request_id, ees_address](const CameraSetReply& reply) {
+            
+            std::string location = simulate_location(reply.replies);
+            proto::LocationResult computed_result {reply.request_id, reply.success, reply.degraded, location};
 
-            reply_cycle_result(ees_request_id, ees_address, result.success, result.degraded, locations);
+            send_reply(ees_address, computed_result);
         });
     } else {                                                 // CB no gateway: hop adicional.
         start_gateway_cycle(ees_request_id, ees_address);
     }
-
-    
 }
 
 void IntegratedSurveillanceSystem::start_direct_cycle(int ees_request_id, const Address& ees_address){
     const int qtd_cameras = m_camera_caller->target_count();    // Quantas respostas o ciclo espera.
     const int cycle_id = ++m_next_cycle_id;                     // Id interno, chave de m_cycles.
 
+    // Instancia um ciclo de chamadas direta as camêras
     DirectCycle cycle;
     cycle.ees_request_id = ees_request_id;
     cycle.ees_address = ees_address;
@@ -136,50 +145,41 @@ void IntegratedSurveillanceSystem::on_camera_result(int cycle_id, int camera_ind
     auto it = m_cycles.find(cycle_id); // Nulo se o ciclo já terminou.
     if (it == m_cycles.end()) return;
 
+    DirectCycle& cycle = it->second;
+    const Address ees_address = cycle.ees_address;
+
     if (timed_out || !reply.success){
-        finish_direct_cycle(it, false); // Sem CB não há fallback: a falha chega ao EES.
-        return;
+        // Ciclo concluído, cancela requests em voo
+        for (int call_id : cycle.in_flight) m_camera_caller->cancel(call_id);
+
+        // Sem CB não há fallback, propaga a falha ao EES.
+        proto::LocationResult computed_result {cycle.ees_request_id, false, false, ""};
+
+        m_cycles.erase(it);
+        return send_reply(ees_address, computed_result);
     }
 
-    DirectCycle& cycle = it->second;
     cycle.replies[camera_index] = reply;
     cycle.outstanding = cycle.outstanding - 1;
 
-    if (cycle.outstanding == 0) finish_direct_cycle(it, true);
-}
+    // Não tendo mais requisição pendente no ciclo, encerra, computa o resultados e envia de volta ao ees
+    if (cycle.outstanding == 0) {
+        // Ciclo concluído, cancela requests em voo
+        for (int call_id : cycle.in_flight) m_camera_caller->cancel(call_id);
 
-void IntegratedSurveillanceSystem::finish_direct_cycle(CycleIterator it, bool success){
-    DirectCycle& cycle = it->second;
-
-    proto::LocationResult computed_result;
-    computed_result.request_id = cycle.ees_request_id;
-    computed_result.success = success;
-    computed_result.degraded_result = false; // Sem CB não há fallback, logo nunca há degradação.
-    computed_result.location = "";
-    
-    if(success && cycle.replies.size() == 3){ 
-        const int camera = locate();
-        computed_result.location = cycle.replies[camera].location;
+        proto::LocationResult computed_result {cycle.ees_request_id, true, false, simulate_location(cycle.replies)};
+        
+        m_cycles.erase(it);
+        send_reply(ees_address, computed_result);
     }
-
-    // Ciclo concluído, cancela requests em voo
-    for (int call_id : cycle.in_flight) m_camera_caller->cancel(call_id);
-
-    const Address ees_address = cycle.ees_address;
-    m_cycles.erase(it);
-    send_reply(ees_address, computed_result);
-}
-
-int IntegratedSurveillanceSystem::locate() const{
-    static thread_local std::mt19937 gen{std::random_device{}()};
-    static thread_local std::uniform_int_distribution<int> comodo(0, 2);
-    return comodo(gen);
 }
 
 void IntegratedSurveillanceSystem::start_gateway_cycle(int ees_request_id, const Address& ees_address){
+    // Endereço e porta vêm do componente do gateway; o ciclo de câmeras é todo executado por ele.
+    const Ipv4Address gateway_address = m_cb_gateway->get_node()->GetObject<Ipv4>()->GetAddress(1, 0).GetLocal();
+
     // O id do EES é reaproveitado no gateway: é único e correlaciona a volta.
-    m_gateway_socket->SendTo(proto::to_packet(proto::Request(ees_request_id).serialize()), 0,
-                             InetSocketAddress(m_gateway_address, CircuitBreakerGateway::GATEWAY_SERVER_PORT));
+    m_gateway_socket->SendTo(proto::to_packet(proto::Request(ees_request_id).serialize()), 0, InetSocketAddress(gateway_address, CircuitBreakerGateway::GATEWAY_SERVER_PORT));
 
     PendingGatewayCall pending;
     pending.ees_address = ees_address;
@@ -192,8 +192,8 @@ void IntegratedSurveillanceSystem::handle_gateway_response(Ptr<Socket> socket){
     Address from;
 
     while ((packet = socket->RecvFrom(from))){
-        proto::GatewayReply reply;
-        if (!proto::GatewayReply::parse(proto::from_packet(packet), reply)){
+        CameraSetReply reply;
+        if (!CameraSetReply::parse(proto::from_packet(packet), reply)){
             NS_LOG_WARN("ISS: resposta malformada do gateway. Descartada.");
             continue;
         }
@@ -205,7 +205,10 @@ void IntegratedSurveillanceSystem::handle_gateway_response(Ptr<Socket> socket){
         const Address ees_address = it->second.ees_address;
         m_gateway_calls.erase(it);
 
-        reply_cycle_result(reply.request_id, ees_address, reply.success, reply.degraded, reply.locations);
+        std::string location = simulate_location(reply.replies);
+        proto::LocationResult computed_result {reply.request_id, reply.success, reply.degraded, location};
+
+        send_reply(ees_address, computed_result);
     }
 }
 
@@ -217,22 +220,8 @@ void IntegratedSurveillanceSystem::on_gateway_timeout(int ees_request_id){
     m_gateway_calls.erase(it);
 
     NS_LOG_INFO("ISS: req=" << ees_request_id << " sem resposta do gateway (timeout).");
-    reply_cycle_result(ees_request_id, ees_address, false, false, {});
-}
 
-void IntegratedSurveillanceSystem::reply_cycle_result(int ees_request_id, const Address& ees_address, bool success, bool degraded,
-                                                      const std::vector<std::string>& locations){
-    proto::LocationResult computed_result; // Localização compilada, enviada ao EES.
-    computed_result.request_id = ees_request_id;
-    computed_result.success = success;
-    computed_result.degraded_result = degraded;
-    computed_result.location = "";
-
-    if (locations.size() == 3){
-        const int camera = locate();
-        computed_result.location = locations[camera];
-    }
-
+    proto::LocationResult computed_result {ees_request_id, false, false, ""};
     send_reply(ees_address, computed_result);
 }
 

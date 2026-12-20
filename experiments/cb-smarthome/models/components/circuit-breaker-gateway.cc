@@ -46,19 +46,7 @@ void CircuitBreakerGateway::handle_request(Ptr<Socket> socket) {
 
         NS_LOG_INFO("Gateway: req=" << request.request_id << " recebida do ISS.");
 
-        // O CB executa o ciclo de câmeras; o resultado é devolvido ao ISS.
-        m_circuit_breaker->call(request.request_id, [this, from](const CameraSetReply& result) {
-            proto::GatewayReply reply;
-            reply.request_id = result.request_id;
-            reply.success = result.success;
-            reply.degraded = result.degraded;
-
-            for (const proto::CameraReply& camera_reply : result.replies) {
-                reply.locations.push_back(camera_reply.location);
-            }
-
-            NS_LOG_INFO("Gateway: req=" << reply.request_id << " success=" << reply.success << (reply.degraded ? " (degradado)" : ""));
-
+        m_circuit_breaker->call(request.request_id, [this, from](const CameraSetReply& reply) {
             m_server_socket->SendTo(proto::to_packet(reply.serialize()), 0, from);
         });
     }
