@@ -3,7 +3,7 @@ file(GLOB experiment_sources CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/*.cc")
 
 # Código compartilhado dos modelos
-file(GLOB model_sources CONFIGURE_DEPENDS
+file(GLOB_RECURSE model_sources CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/models/*.cc")
 
 # Utilitários da simulação (fábricas dos objetos do experimento)
