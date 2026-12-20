@@ -3,10 +3,10 @@
 #include "ns3/internet-module.h"
 #include "ns3/csma-module.h"
 
-#include "models/camera-system.h"
-#include "models/integrated-surveillance-system.h"
-#include "models/energy-efficient-system.h"
-#include "models/appliance.h"
+#include "models/components/camera-system.h"
+#include "models/components/integrated-surveillance-system.h"
+#include "models/components/energy-efficient-system.h"
+#include "models/remote-call-service.h"
 
 #include "simulation/simulation-config.h"
 #include "simulation/utils.h"
@@ -15,15 +15,16 @@
 
 using namespace ns3;
 
-NS_LOG_COMPONENT_DEFINE("SmartHomeExperiment - Cenário 1");
+NS_LOG_COMPONENT_DEFINE("SmartHomeExperiment - Cenário 4 e 5");
 
 // Executa uma simulação com os parametros passados.
-Ptr<SimulationMetrics> execute(
+void execute(
     int scenario_index, 
     const std::vector<CameraConfig>& cameras_config, 
     const IssConfig& iss_config,
     const EesConfig& ees_config,
-    const CircuitBreakerConfig& cb_config
+    const CircuitBreakerConfig& cb_config,
+    SimulationMetrics& metrics
 ) {
     NS_LOG_UNCOND("=== Cenário " << scenario_index << " ===");
 
@@ -61,6 +62,9 @@ Ptr<SimulationMetrics> execute(
     }
 
     Ptr<FallbackStrategy> fallback = cb_config.fallback == "masking" ? create_masking_fallback() : create_fail_fast_fallback();
+    Ptr<RemoteCallService> camera_caller = create_camera_caller(nodes.Get(3), camera_systems, iss_config.camera_timeout);
+
+    // O CB executa no nó do ISS e é quem chama as câmeras.
     Ptr<CircuitBreaker> circuit_breaker = create_circuit_breaker(
         Seconds(cb_config.open_state_duration),
         Seconds(cb_config.window_duration),
@@ -69,25 +73,12 @@ Ptr<SimulationMetrics> execute(
         cb_config.permitted_calls_in_half_open,
         fallback
     );
+    circuit_breaker->set_camera_caller(camera_caller);
 
-    Ptr<IntegratedSurveillanceSystem> iss = create_integrated_surveillance_system(
-        nodes.Get(3),
-        camera_systems,
-        iss_config.camera_timeout
-    );
+    Ptr<IntegratedSurveillanceSystem> iss = create_integrated_surveillance_system(nodes.Get(3), BreakerDeployment::CALLER_NODE);
     iss->set_circuit_breaker(circuit_breaker);
 
-    
-    Appliance app1("luz_sala", "sala", 10.0, false);
-    Appliance app2("luz_cozinha", "cozinha", 10.0, true);
-    Appliance app3("luz_quarto", "quarto", 10.0, true);
-    std::vector<Appliance> appliances {app1, app2, app3};
-
-    Ptr<EnergyEfficientSystem> ees = Create<EnergyEfficientSystem>(nodes.Get(4), iss, appliances, ees_config.requests_total, ees_config.request_interval);
-
-    Ptr<SimulationMetrics> metrics = Create<SimulationMetrics>();
-    iss->set_metrics(metrics);
-    ees->set_metrics(metrics);
+    Ptr<EnergyEfficientSystem> ees = create_energy_efficient_system(nodes.Get(4), iss, ees_config.requests_total, ees_config.request_interval, metrics);
 
     for (auto& camera : camera_systems) {
         Simulator::Schedule(Seconds(0.0), &CameraSystem::start, camera);
@@ -96,6 +87,7 @@ Ptr<SimulationMetrics> execute(
     Simulator::Schedule(Seconds(5.0), &EnergyEfficientSystem::start, ees);
 
     Simulator::Run();
+    metrics.process_results();
 
     for (auto& camera : camera_systems) {
         camera->stop();
@@ -104,8 +96,6 @@ Ptr<SimulationMetrics> execute(
     ees->stop();
 
     Simulator::Destroy();
-
-    return metrics;
 }
 
 
@@ -134,7 +124,7 @@ int main(){
     NS_LOG_UNCOND("Combinações possíveis: " << combinations.size());
 
     std::ofstream results(results_csv);
-    results << "cenario_cameras,cenario_iss,cenario_cb,cenario_ees," << SimulationMetrics::csv_header() << "\n";
+    results << "cenario_cameras,cenario_iss,cenario_cb,cenario_ees,fallback," << SimulationMetrics::csv_header() << "\n";
 
     for (int i = 0; i < (int) combinations.size(); i++){
         const ScenarioCombination& combination = combinations[i];
@@ -144,12 +134,12 @@ int main(){
         auto cb_it = cb_config.find(combination.cb_scenario);
         auto ees_it = ees_config.find(combination.ees_scenario);
 
-        NS_LOG_UNCOND("Combinação " << i << ": câmeras=" << combination.camera_scenario << " ISS=" << combination.iss_scenario
-                      << " CB=" << combination.cb_scenario << " EES=" << combination.ees_scenario);
-        Ptr<SimulationMetrics> metrics = execute(i, cameras_it->second, iss_it->second.front(), ees_it->second.front(), cb_it->second.front());
+        NS_LOG_UNCOND("Combinação " << i << ": câmeras=" << combination.camera_scenario << " ISS=" << combination.iss_scenario << " CB=" << combination.cb_scenario << " EES=" << combination.ees_scenario);
+        
+        SimulationMetrics metrics;
+        execute(i, cameras_it->second, iss_it->second.front(), ees_it->second.front(), cb_it->second.front(), metrics);
 
-        results << combination.camera_scenario << "," << combination.iss_scenario << "," << combination.cb_scenario << ","
-                << combination.ees_scenario << "," << metrics->csv_row() << std::endl;
+        results << combination.camera_scenario << "," << combination.iss_scenario << "," << combination.cb_scenario << "," << combination.ees_scenario << "," << cb_it->second.front().fallback << "," << metrics.csv_row() << std::endl;
     }
 
     return 0;

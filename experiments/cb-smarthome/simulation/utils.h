@@ -4,16 +4,20 @@
 #include "ns3/core-module.h"
 #include "ns3/network-module.h"
 
-#include "../models/appliance.h"
-#include "../models/camera-system.h"
-#include "../models/circuit-breaker.h"
-#include "../models/circuit-breaker-gateway.h"
+#include "../models/components/camera-system.h"
+#include "../models/components/integrated-surveillance-system.h"
+#include "../models/components/circuit-breaker-gateway.h"
+#include "../models/components/energy-efficient-system.h"
+
+#include "../models/circuit-breaker/fail-fast-fallback.h"
+#include "../models/circuit-breaker/fallback-strategy.h"
+#include "../models/circuit-breaker/masking-fallback.h"
+#include "../models/circuit-breaker/circuit-breaker.h"
+#include "../models/circuit-breaker/circuit-policy.h"
+#include "../models/circuit-breaker/fallback-strategy.h"
+
 #include "../models/energy-buffer.h"
-#include "../models/energy-efficient-system.h"
-#include "../models/fail-fast-fallback.h"
-#include "../models/fallback-strategy.h"
-#include "../models/integrated-surveillance-system.h"
-#include "../models/masking-fallback.h"
+#include "../models/remote-call-service.h"
 
 #include <string>
 #include <vector>
@@ -71,49 +75,51 @@ inline Ptr<CircuitBreaker> create_circuit_breaker(
     int permitted_calls_in_half_open,
     Ptr<FallbackStrategy> fallback
 ) {
-    return Create<CircuitBreaker>(
+    CircuitPolicy cb_policy(
         open_state_duration,
         window_duration,
         failure_rate_threshold,
         minimum_number_of_calls,
-        permitted_calls_in_half_open,
-        fallback
+        permitted_calls_in_half_open
     );
+
+    return Create<CircuitBreaker>(cb_policy, fallback);
 }
 
 // Cria o gateway com circuit breaker entre o ISS e as câmeras.
 inline Ptr<CircuitBreakerGateway> create_circuit_breaker_gateway(
     Ptr<Node> node,
-    std::vector<Ptr<CameraSystem>>& camera_systems,
-    Ptr<CircuitBreaker> circuit_breaker,
-    double camera_timeout
+    Ptr<CircuitBreaker> circuit_breaker
 ) {
-    return Create<CircuitBreakerGateway>(node, camera_systems, circuit_breaker, camera_timeout);
+    return Create<CircuitBreakerGateway>(node, circuit_breaker);
 }
 
 // Cria o sistema de vigilância integrado (ISS).
 inline Ptr<IntegratedSurveillanceSystem> create_integrated_surveillance_system(
     Ptr<Node> node,
-    std::vector<Ptr<CameraSystem>>& camera_systems,
-    double camera_timeout
+    BreakerDeployment cb_deployment
 ) {
-    return Create<IntegratedSurveillanceSystem>(node, camera_systems, camera_timeout);
+    return Create<IntegratedSurveillanceSystem>(node, cb_deployment);
 }
 
-// Cria um aparelho doméstico.
-inline Appliance create_appliance(std::string name, std::string location, double power_on, bool active) {
-    return Appliance(name, location, power_on, active);
+// Cria um serviço que faz a gestão de ciclos de chamadas as câmeras
+inline Ptr<RemoteCallService> create_camera_caller(
+    Ptr<Node> node,
+    std::vector<Ptr<CameraSystem>>& cameras_systems,
+    double camera_timeout
+){
+    return Create<RemoteCallService>(node, cameras_systems, Seconds(camera_timeout));
 }
 
 // Cria o sistema de eficiência energética (EES).
 inline Ptr<EnergyEfficientSystem> create_energy_efficient_system(
     Ptr<Node> node,
     Ptr<IntegratedSurveillanceSystem> integrated_system,
-    std::vector<Appliance> appliances,
     int requests_total,
-    double request_interval
+    double request_interval,
+    SimulationMetrics& metrics
 ) {
-    return Create<EnergyEfficientSystem>(node, integrated_system, appliances, requests_total, request_interval);
+    return Create<EnergyEfficientSystem>(node, integrated_system, requests_total, request_interval, metrics);
 }
 
 } // namespace ns3

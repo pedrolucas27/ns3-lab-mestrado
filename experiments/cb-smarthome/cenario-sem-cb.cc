@@ -3,10 +3,9 @@
 #include "ns3/internet-module.h"
 #include "ns3/csma-module.h"
 
-#include "models/camera-system.h"
-#include "models/integrated-surveillance-system.h"
-#include "models/energy-efficient-system.h"
-#include "models/appliance.h"
+#include "models/components/camera-system.h"
+#include "models/components/integrated-surveillance-system.h"
+#include "models/components/energy-efficient-system.h"
 
 #include "simulation/simulation-config.h"
 #include "simulation/utils.h"
@@ -18,11 +17,12 @@ using namespace ns3;
 NS_LOG_COMPONENT_DEFINE("SmartHomeExperiment - Cenário 1");
 
 // Executa uma simulação com os parametros passados.
-Ptr<SimulationMetrics> execute(
+void execute(
     int scenario_index, 
     const std::vector<CameraConfig>& cameras_config, 
     const IssConfig& iss_config,
-    const EesConfig& ees_config
+    const EesConfig& ees_config,
+    SimulationMetrics& metrics
 ) {
     NS_LOG_UNCOND("=== Cenário " << scenario_index << " ===");
 
@@ -59,18 +59,17 @@ Ptr<SimulationMetrics> execute(
         ));
     }
 
-    Ptr<IntegratedSurveillanceSystem> iss = Create<IntegratedSurveillanceSystem>(nodes.Get(3), camera_systems, iss_config.camera_timeout);
+    // Sem CB: o ISS consulta as câmeras diretamente, via RemoteCallService no seu próprio nó.
+    Ptr<RemoteCallService> camera_caller = Create<RemoteCallService>(
+        nodes.Get(3),
+        camera_systems,
+        Seconds(iss_config.camera_timeout)
+    );
 
-    Appliance app1("luz_sala", "sala", 10.0, false);
-    Appliance app2("luz_cozinha", "cozinha", 10.0, true);
-    Appliance app3("luz_quarto", "quarto", 10.0, true);
-    std::vector<Appliance> appliances {app1, app2, app3};
+    Ptr<IntegratedSurveillanceSystem> iss = create_integrated_surveillance_system(nodes.Get(3), BreakerDeployment::NONE);
+    iss->set_camera_caller(camera_caller);
 
-    Ptr<EnergyEfficientSystem> ees = Create<EnergyEfficientSystem>(nodes.Get(4), iss, appliances, ees_config.requests_total, ees_config.request_interval);
-
-    Ptr<SimulationMetrics> metrics = Create<SimulationMetrics>();
-    iss->set_metrics(metrics);
-    ees->set_metrics(metrics);
+    Ptr<EnergyEfficientSystem> ees = create_energy_efficient_system(nodes.Get(4), iss, ees_config.requests_total, ees_config.request_interval, metrics);
 
     for (auto& camera : camera_systems) {
         Simulator::Schedule(Seconds(0.0), &CameraSystem::start, camera);
@@ -79,6 +78,7 @@ Ptr<SimulationMetrics> execute(
     Simulator::Schedule(Seconds(5.0), &EnergyEfficientSystem::start, ees);
 
     Simulator::Run();
+    metrics.process_results();
 
     for (auto& camera : camera_systems) {
         camera->stop();
@@ -87,8 +87,6 @@ Ptr<SimulationMetrics> execute(
     ees->stop();
 
     Simulator::Destroy();
-
-    return metrics;
 }
 
 
@@ -109,14 +107,14 @@ int main(){
     std::map<int, std::vector<IssConfig>> iss_config = SimulationConfig::load_iss_scenarios(iss_csv);
     std::map<int, std::vector<EesConfig>> ees_config = SimulationConfig::load_ees_scenarios(ees_csv);
 
-    // Calcula e retorn as combinações entre os cenários de câmeras, ISS e EES.
+    // Calcula e retorna as combinações entre os cenários de câmeras, ISS e EES.
     std::vector<ScenarioCombination> combinations = SimulationConfig::combine_scenarios(cameras_config, iss_config, ees_config);
     NS_LOG_UNCOND("Combinações possíveis: " << combinations.size());
 
     std::ofstream results(results_csv);
     results << "cenario_cameras,cenario_iss,cenario_ees," << SimulationMetrics::csv_header() << "\n";
 
-    for (int i = 0; i < combinations.size(); i++){
+    for (int i = 0; i < (int) combinations.size(); i++){
         const ScenarioCombination& combination = combinations[i];
 
         auto cameras_it = cameras_config.find(combination.camera_scenario);
@@ -124,9 +122,10 @@ int main(){
         auto ees_it = ees_config.find(combination.ees_scenario);
 
         NS_LOG_UNCOND("Combinação " << i << ": câmeras=" << combination.camera_scenario << " ISS=" << combination.iss_scenario << " EES=" << combination.ees_scenario);
-        Ptr<SimulationMetrics> metrics = execute(i, cameras_it->second, iss_it->second.front(), ees_it->second.front());
+        SimulationMetrics metrics;
+        execute(i, cameras_it->second, iss_it->second.front(), ees_it->second.front(), metrics);
 
-        results << combination.camera_scenario << "," << combination.iss_scenario << "," << combination.ees_scenario << "," << metrics->csv_row() << std::endl;
+        results << combination.camera_scenario << "," << combination.iss_scenario << "," << combination.ees_scenario << "," << metrics.csv_row() << std::endl;
     }
 
 

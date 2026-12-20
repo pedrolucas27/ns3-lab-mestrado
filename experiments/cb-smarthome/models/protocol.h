@@ -6,7 +6,9 @@
 //   EES -> ISS   REQ;<request_id>
 //   ISS -> CS    REQ;<request_id>
 //   CS  -> ISS   RES;<request_id>;<success>;<image_id>;<timestamp>;<location>
-//   ISS -> EES   RES;<request_id>;<success>;<location>;<last_seen>;<cameras_reporting>
+//   ISS -> EES   RES;<request_id>;<success>;<location>;<degraded_result>
+//   ISS -> GW    REQ;<request_id>
+//   GW  -> ISS   SET;<request_id>;<success>;<degraded>;<n>;<location_0>;...;<location_n-1>
 
 #include "ns3/packet.h"
 #include "ns3/ptr.h"
@@ -22,9 +24,11 @@ namespace proto {
 static const char  FIELD_SEP = ';';
 static const char* TAG_REQ   = "REQ";
 static const char* TAG_RES   = "RES";
+static const char* TAG_SET   = "SET";
 
 static const size_t REQ_FIELDS = 2;
-static const size_t RES_FIELDS = 6;
+static const size_t RES_FIELDS = 5;          // ISS -> EES.
+static const size_t CAMERA_RES_FIELDS = 6;   // CS -> ISS não carrega degraded_result.
 
 // Casas decimais nos campos de tempo. O default do ostream (6 digitos
 // SIGNIFICATIVOS) truncaria 47.251234 para 47.2512.
@@ -118,14 +122,13 @@ struct Request {
     }
 };
 
-// --- RES (CS -> ISS) --------------------------------------------------------
-// A camera so responde com success = 1; sem imagem ou sem carga ela omite a resposta.
+// Estrutura de resposta à solicitação do ISS/Gateway.
 struct CameraReply {
-    int         request_id;   // id da requisicao
-    bool        success;      // true se transmitiu uma imagem
-    std::string image_id;     // vazio se !success
-    double      timestamp;    // segundos; -1.0 se !success
-    std::string location;     // ambiente da camera; vazio se !success
+    int         request_id;         // Identificador da requisição.
+    bool        success;            // Status do processamento e da transmissão.
+    std::string image_id;           // Identificador da imagem.
+    double      timestamp;          // Instante da captura da imagem.
+    std::string location;           // Ambiente ao qual a câmera está associada.
 
     CameraReply() : request_id(0), success(false), timestamp(-1.0) {}
 
@@ -143,7 +146,7 @@ struct CameraReply {
 
     static bool parse(const std::string& payload, CameraReply& out) {
         std::vector<std::string> f = split(payload);
-        if (f.size() != RES_FIELDS || f[0] != TAG_RES)   return false;
+        if (f.size() != CAMERA_RES_FIELDS || f[0] != TAG_RES) return false;
         if (!to_uint(f[1], out.request_id))              return false;
         if (!to_bool(f[2], out.success))                 return false;
         out.image_id = f[3];
@@ -159,15 +162,14 @@ struct CameraReply {
 
 // --- RES (ISS -> EES) -------------------------------------------------------
 // success = 0: o ISS nao reuniu dado suficiente (recusa ou timeout das cameras).
-struct SurveillanceReply {
+struct LocationResult {
     int         request_id;         // eco do id da requisicao do EES
     bool        success;
     std::string location;           // onde o morador foi visto; vazio se !success
-    double      last_seen;          // segundos; -1.0 se !success
-    int         cameras_reporting;  // cameras que contribuiram; 0 se !success
+    bool        degraded_result;    // alguma resposta de camera veio do fallback
 
-    SurveillanceReply()
-        : request_id(0), success(false), last_seen(-1.0), cameras_reporting(0) {}
+    LocationResult()
+        : request_id(0), success(false), degraded_result(false) {}
 
     std::string serialize() const {
         std::ostringstream out;
@@ -175,26 +177,55 @@ struct SurveillanceReply {
             << FIELD_SEP << request_id
             << FIELD_SEP << (success ? 1 : 0)
             << FIELD_SEP << sanitize(location)
-            << FIELD_SEP;
-        if (success) out << format_time(last_seen);
-        out << FIELD_SEP << cameras_reporting;
+            << FIELD_SEP << (degraded_result ? 1 : 0);
         return out.str();
     }
 
-    // Sucesso com cameras_reporting = 0 e rejeitado: localizacao determinada
-    // sem nenhuma camera reportando.
-    static bool parse(const std::string& payload, SurveillanceReply& out) {
+    // Sucesso sem localizacao e rejeitado.
+    static bool parse(const std::string& payload, LocationResult& out) {
         std::vector<std::string> f = split(payload);
         if (f.size() != RES_FIELDS || f[0] != TAG_RES)      return false;
         if (!to_uint(f[1], out.request_id))                 return false;
         if (!to_bool(f[2], out.success))                    return false;
         out.location = f[3];
-        if (!to_uint(f[5], out.cameras_reporting))          return false;
-        if (out.success) {
-            if (!to_double(f[4], out.last_seen))            return false;
-            if (out.location.empty())                       return false;
-            if (out.cameras_reporting == 0)                 return false;
-        }
+        if (!to_bool(f[4], out.degraded_result))            return false;
+        if (out.success && out.location.empty())            return false;
+        return true;
+    }
+};
+
+// --- SET (Gateway -> ISS) --------------------------------------------------
+// Resultado do ciclo de câmeras executado pelo CB no gateway: status do ciclo e o
+// cômodo informado por cada câmera (vazio se a câmera não respondeu).
+struct GatewayReply {
+    int                      request_id;  // Id da requisição do ISS.
+    bool                     success;     // Todas as câmeras responderam com sucesso.
+    bool                     degraded;    // Resposta produzida pelo fallback (circuito aberto).
+    std::vector<std::string> locations;   // Cômodo de cada câmera; vazio se o ciclo abortou.
+
+    GatewayReply() : request_id(0), success(false), degraded(false) {}
+
+    std::string serialize() const {
+        std::ostringstream out;
+        out << TAG_SET
+            << FIELD_SEP << request_id
+            << FIELD_SEP << (success ? 1 : 0)
+            << FIELD_SEP << (degraded ? 1 : 0)
+            << FIELD_SEP << locations.size();
+        for (const std::string& location : locations) out << FIELD_SEP << sanitize(location);
+        return out.str();
+    }
+
+    static bool parse(const std::string& payload, GatewayReply& out) {
+        std::vector<std::string> f = split(payload);
+        if (f.size() < 5 || f[0] != TAG_SET)        return false;
+        if (!to_uint(f[1], out.request_id))         return false;
+        if (!to_bool(f[2], out.success))            return false;
+        if (!to_bool(f[3], out.degraded))           return false;
+        int count = 0;
+        if (!to_uint(f[4], count))                  return false;
+        if (f.size() != 5 + static_cast<size_t>(count)) return false;
+        out.locations.assign(f.begin() + 5, f.end());
         return true;
     }
 };
