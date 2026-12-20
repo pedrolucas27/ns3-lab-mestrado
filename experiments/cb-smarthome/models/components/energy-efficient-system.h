@@ -5,11 +5,12 @@
 #include "ns3/ptr.h"
 #include "ns3/simple-ref-count.h"
 #include "ns3/socket.h"
-#include "ns3/ipv4-address.h"
 #include "ns3/nstime.h"
 #include "ns3/event-id.h"
+#include "ns3/core-module.h"
 
 #include "integrated-surveillance-system.h"
+#include "../../simulation/simulation-metrics.h"
 
 
 namespace ns3 {
@@ -21,11 +22,14 @@ class EnergyEfficientSystem : public SimpleRefCount<EnergyEfficientSystem> {
         Ptr<Node> m_node;                                           // Nó associado ao componente na rede.
         Ptr<Socket> m_socket;                                       // Socket UDP cliente para enviar requisições ao ISS.
         Ptr<IntegratedSurveillanceSystem> m_integrated_system;      // ISS associado.
+        SimulationMetrics& m_metrics;                               // Métricas da execução.
 
         int m_requests_total;                                       // Número de requisições enviadas ao ISS.
         double m_request_interval;                                  // Intervalo entre requisições enviadas ao ISS.
         int m_requests_sent;                                        // Contador de requisições enviadas.
+        
         int m_pending_request_id;                                   // ID da requisição em voo (0 = nenhuma).
+        Time m_pending_sent_at;                                     // Instante de envio da requisição pendente.
 
         EventId m_send_event;                                       // Evento agendado para enviar a próxima requisição.
 
@@ -38,7 +42,8 @@ class EnergyEfficientSystem : public SimpleRefCount<EnergyEfficientSystem> {
             Ptr<Node> node,
             Ptr<IntegratedSurveillanceSystem> integrated_system,
             int requests_total,
-            double request_interval
+            double request_interval,
+            SimulationMetrics& metrics
         );
 
         void start();                                                   // Inicializa o sistema de eficiência energética, incluindo a configuração do socket e agendamento de eventos.

@@ -6,9 +6,9 @@
 #include "ns3/simple-ref-count.h"
 #include "ns3/nstime.h"
 #include "ns3/event-id.h"
-#include "energy-buffer.h"
 #include "ns3/socket.h"
-#include "protocol.h"
+#include "../energy-buffer.h"
+#include "../protocol.h"
 
 #include <vector>
 #include <string>

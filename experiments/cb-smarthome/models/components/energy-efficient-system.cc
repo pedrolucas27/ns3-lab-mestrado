@@ -1,5 +1,5 @@
 #include "energy-efficient-system.h"
-#include "protocol.h"
+#include "../protocol.h"
 
 #include "ns3/log.h"
 #include "ns3/ipv4.h"
@@ -15,10 +15,12 @@ EnergyEfficientSystem::EnergyEfficientSystem(
     Ptr<Node> node,
     Ptr<IntegratedSurveillanceSystem> integrated_system,
     int requests_total,
-    double request_interval
+    double request_interval,
+    SimulationMetrics& metrics
 ):
     m_node(node),
     m_integrated_system(integrated_system),
+    m_metrics(metrics),
     m_requests_total(requests_total),
     m_request_interval(request_interval),
     m_requests_sent(0),
@@ -50,12 +52,13 @@ void EnergyEfficientSystem::send_request() {
 
     proto::Request request(request_id);
 
+    m_pending_sent_at = Simulator::Now();
+
     Ipv4Address iss_address = m_integrated_system->get_node()->GetObject<Ipv4>()->GetAddress(1, 0).GetLocal();
     m_socket->SendTo(proto::to_packet(request.serialize()), 0, InetSocketAddress(iss_address, IntegratedSurveillanceSystem::ISS_SERVER_PORT));
 
+    m_metrics.add_request_sent();
     NS_LOG_INFO("req=" << request_id << " enviada");
-
-    SimulationMetrics::on_sent();
 
     if (m_requests_sent < m_requests_total) {
         m_send_event = Simulator::Schedule(Seconds(m_request_interval), &EnergyEfficientSystem::send_request, this);
@@ -67,8 +70,8 @@ void EnergyEfficientSystem::handle_response(Ptr<Socket> socket) {
     Address from;
 
     while ((packet = socket->RecvFrom(from))) {
-        proto::SurveillanceReply reply;
-        if (!proto::SurveillanceReply::parse(proto::from_packet(packet), reply)) {
+        proto::LocationResult reply;
+        if (!proto::LocationResult::parse(proto::from_packet(packet), reply)) {
             NS_LOG_WARN("Resposta malformada do ISS. Descartada.");
             continue;
         }
@@ -78,13 +81,16 @@ void EnergyEfficientSystem::handle_response(Ptr<Socket> socket) {
             continue;
         }
         m_pending_request_id = 0;
+        const double response_time_ms = (Simulator::Now() - m_pending_sent_at).GetSeconds() * 1000.0;
+
+        m_metrics.add_result(reply.request_id, reply, response_time_ms);
 
         if (!reply.success) {
             NS_LOG_WARN("ISS respondeu sem resultado válido à requisição " << reply.request_id << ".");
             continue;   
         }
 
-        NS_LOG_INFO("Morador em " << reply.location << " (visto em " << reply.last_seen << ", " << reply.cameras_reporting << " câmeras), requisição " << reply.request_id << " atendida.");
+        NS_LOG_INFO("Morador em " << reply.location << " - requisição " << reply.request_id << " atendida.");
     }
 
     if(m_requests_sent >= m_requests_total && m_pending_request_id == 0){
