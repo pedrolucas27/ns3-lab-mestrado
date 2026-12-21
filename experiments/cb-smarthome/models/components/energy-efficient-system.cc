@@ -52,7 +52,7 @@ void EnergyEfficientSystem::send_request() {
 
     proto::Request request(request_id);
 
-    m_pending_sent_at = Simulator::Now();
+    m_request_at = Simulator::Now();
 
     Ipv4Address iss_address = m_integrated_system->get_node()->GetObject<Ipv4>()->GetAddress(1, 0).GetLocal();
     m_socket->SendTo(proto::to_packet(request.serialize()), 0, InetSocketAddress(iss_address, IntegratedSurveillanceSystem::ISS_SERVER_PORT));
@@ -81,9 +81,8 @@ void EnergyEfficientSystem::handle_response(Ptr<Socket> socket) {
             continue;
         }
         m_pending_request_id = 0;
-        const double response_time_ms = (Simulator::Now() - m_pending_sent_at).GetSeconds() * 1000.0;
-
-        m_metrics.add_result(reply.request_id, reply, response_time_ms);
+        
+        m_metrics.record_request(m_request_at, Simulator::Now(), reply);
     }
 
     if(m_requests_sent >= m_requests_total && m_pending_request_id == 0){

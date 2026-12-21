@@ -29,7 +29,7 @@ class EnergyEfficientSystem : public SimpleRefCount<EnergyEfficientSystem> {
         int m_requests_sent;                                        // Contador de requisições enviadas.
         
         int m_pending_request_id;                                   // ID da requisição em voo (0 = nenhuma).
-        Time m_pending_sent_at;                                     // Instante de envio da requisição pendente.
+        Time m_request_at;                                          // Instante de envio da requisição pendente.
 
         EventId m_send_event;                                       // Evento agendado para enviar a próxima requisição.
 
