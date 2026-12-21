@@ -10,9 +10,9 @@
 
 namespace ns3{
 
-NS_LOG_COMPONENT_DEFINE("RemoteCallService");
+NS_LOG_COMPONENT_DEFINE("CameraCallService");
 
-RemoteCallService::RemoteCallService(Ptr<Node> node,
+CameraCallService::CameraCallService(Ptr<Node> node,
                                      const std::vector<Ptr<CameraSystem>>& targets,
                                      Time timeout)
     : m_node(node),
@@ -21,10 +21,10 @@ RemoteCallService::RemoteCallService(Ptr<Node> node,
       m_next_call_id(0)
 {}
 
-void RemoteCallService::start(){
+void CameraCallService::start(){
     m_socket = Socket::CreateSocket(m_node, UdpSocketFactory::GetTypeId());
     m_socket->Bind();
-    m_socket->SetRecvCallback(MakeCallback(&RemoteCallService::handle_response, this));
+    m_socket->SetRecvCallback(MakeCallback(&CameraCallService::handle_response, this));
 
     m_addresses.clear();
     for (const auto& target : m_targets){
@@ -32,7 +32,7 @@ void RemoteCallService::start(){
     }
 }
 
-void RemoteCallService::stop(){
+void CameraCallService::stop(){
     for (auto& entry : m_calls){
         Simulator::Cancel(entry.second.timeout);
     }
@@ -44,7 +44,7 @@ void RemoteCallService::stop(){
     }
 }
 
-int RemoteCallService::call(int target_index, CallResultCallback on_result){
+void CameraCallService::call(int target_index, CallResultCallback on_result){
     const int call_id = ++m_next_call_id; // Correlaciona este pedido com a resposta.
 
     m_socket->SendTo(proto::to_packet(proto::Request(call_id).serialize()), 0,
@@ -52,36 +52,23 @@ int RemoteCallService::call(int target_index, CallResultCallback on_result){
 
     PendingCall pending;
     pending.on_result = std::move(on_result);
-    pending.timeout = Simulator::Schedule(m_timeout, &RemoteCallService::on_timeout, this, call_id);
+    pending.timeout = Simulator::Schedule(m_timeout, &CameraCallService::on_timeout, this, call_id);
     m_calls[call_id] = std::move(pending);
-
-    return call_id;
 }
 
-void RemoteCallService::cancel(int call_id){
-    auto it = m_calls.find(call_id); // Nulo se a chamada já terminou.
-    if (it == m_calls.end()){
-        return;
-    }
-
-    Simulator::Cancel(it->second.timeout);
-    m_calls.erase(it);
-}
-
-void RemoteCallService::handle_response(Ptr<Socket> socket){
-    Ptr<Packet> packet; // Datagrama recebido do alvo.
-    Address from;       // Remetente, não usado: a correlação é pelo call_id.
+void CameraCallService::handle_response(Ptr<Socket> socket){
+    Ptr<Packet> packet;
+    Address from;
 
     while ((packet = socket->RecvFrom(from))){
-        proto::CameraReply reply; // Resposta desserializada.
+        proto::CameraReply reply;
         if (!proto::CameraReply::parse(proto::from_packet(packet), reply)){
             continue;
         }
 
-        // Na chegada, reply.request_id carrega o call_id enviado ao alvo.
         auto it = m_calls.find(reply.request_id); // Chamada correspondente.
         if (it == m_calls.end()){
-            continue; // Resposta atrasada ou cancelada: a chamada já terminou.
+            continue; // Resposta após o prazo: a chamada já foi contabilizada como falha.
         }
 
         // Resposta correspondente chegou, aplica callback de resultado
@@ -93,7 +80,7 @@ void RemoteCallService::handle_response(Ptr<Socket> socket){
     }
 }
 
-void RemoteCallService::on_timeout(int call_id){
+void CameraCallService::on_timeout(int call_id){
     auto it = m_calls.find(call_id); // Nulo se a resposta chegou antes do prazo.
     if (it == m_calls.end()){
         return;
@@ -102,15 +89,15 @@ void RemoteCallService::on_timeout(int call_id){
     CallResultCallback on_result = std::move(it->second.on_result);
     m_calls.erase(it);
 
-    NS_LOG_INFO("RemoteCallService: chamada " << call_id << " expirou.");
+    NS_LOG_INFO("CameraCallService: chamada " << call_id << " expirou.");
     on_result(true, proto::CameraReply());
 }
 
-int RemoteCallService::target_count() const{
+int CameraCallService::target_count() const{
     return m_targets.size();
 }
 
-std::string RemoteCallService::target_id(int target_index) const{
+std::string CameraCallService::target_id(int target_index) const{
     return m_targets[target_index]->get_camera_id();
 }
 

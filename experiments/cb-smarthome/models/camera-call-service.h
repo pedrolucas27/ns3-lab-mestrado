@@ -20,9 +20,9 @@
 namespace ns3{
 
 // Serviço que faz a gestão das requests e o tratamento assincrono.
-class RemoteCallService : public SimpleRefCount<RemoteCallService>{
+class CameraCallService : public SimpleRefCount<CameraCallService>{
   public:
-    RemoteCallService(
+    CameraCallService(
         Ptr<Node> node,                                
         const std::vector<Ptr<CameraSystem>>& targets,
         Time timeout
@@ -34,11 +34,8 @@ class RemoteCallService : public SimpleRefCount<RemoteCallService>{
     /// Cancela os prazos pendentes e fecha o socket.
     void stop();
 
-    /// Envia um pedido ao alvo. Devolve o id da chamada, aceito por cancel().
-    int call(int target_index, CallResultCallback on_result);
-
-    /// Cancela uma chamada em voo. Id desconhecido ou já concluído é ignorado.
-    void cancel(int call_id);
+    /// Envia um pedido ao alvo. on_result é invocado exatamente uma vez: com a resposta ou no timeout.
+    void call(int target_index, CallResultCallback on_result);
 
     int target_count() const;
 
