@@ -52,16 +52,11 @@ void CircuitBreaker::dispatch_camera(int cycle_id, int camera_index){
         return fallback_cycle(it);
     }
 
-    const int call_id = m_camera_caller->call(
+    m_camera_caller->call(
         camera_index,
         [this, cycle_id, camera_index](bool timed_out, const proto::CameraReply& reply) {
             on_call_result(cycle_id, camera_index, timed_out, reply);
         });
-
-    it = m_cycles.find(cycle_id); // Refeito: o ciclo pode ter terminado durante a chamada.
-    if (it != m_cycles.end()){
-        it->second.in_flight.push_back(call_id);
-    }
 }
 
 void CircuitBreaker::on_call_result(int cycle_id, int camera_index, bool timed_out, const proto::CameraReply& reply){
@@ -70,7 +65,7 @@ void CircuitBreaker::on_call_result(int cycle_id, int camera_index, bool timed_o
     // Contabiliza, para cada requisição, o resultado que pode influenciar na abertura do circuito.
     m_policy.record_result(failed ? CallOutcome::FAILURE : CallOutcome::SUCCESS);
 
-    auto it = m_cycles.find(cycle_id); // Nulo se o ciclo já terminou.
+    auto it = m_cycles.find(cycle_id); // Nulo se o ciclo já terminou: não altera resposta nem cache.
     if (it == m_cycles.end()) return;
 
     if(failed) { return abort_cycle(it); }
@@ -91,13 +86,6 @@ void CircuitBreaker::resolve_camera(CycleIterator it, int camera_index, const pr
 }
 
 void CircuitBreaker::finish_cycle(CycleIterator it, const CameraSetReply& result){
-    // Em HALF_OPEN as chamadas em voo são testes: não cancela, a política precisa do resultado.
-    if (m_policy.state() != CircuitBreakerState::HALF_OPEN){
-        for (int call_id : it->second.in_flight){
-            m_camera_caller->cancel(call_id);
-        }
-    }
-
     // Após finalizar o ciclo, remove-o de pending e encaminha o resultado ao ISS.
     CycleCallback on_reply = std::move(it->second.on_reply);
     m_cycles.erase(it);
@@ -148,7 +136,7 @@ CircuitBreakerState CircuitBreaker::get_state() const{
     return m_policy.state();
 }
 
-void CircuitBreaker::set_camera_caller(Ptr<RemoteCallService> camera_caller){
+void CircuitBreaker::set_camera_caller(Ptr<CameraCallService> camera_caller){
     m_camera_caller = camera_caller;
 }
 

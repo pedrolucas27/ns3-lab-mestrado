@@ -22,7 +22,7 @@ class CircuitBreaker : public SimpleRefCount<CircuitBreaker> {
         using CycleIterator = std::map<int, PendingCycle>::iterator;
 
         
-        Ptr<RemoteCallService> m_camera_caller;                                   // Serviço responsável por encaminhar as requisições às câmeras.
+        Ptr<CameraCallService> m_camera_caller;                                   // Serviço responsável por encaminhar as requisições às câmeras.
         
         CircuitPolicy m_policy;                                             // Máquina de estados do circuito.
         Ptr<FallbackStrategy> m_fallback;                                   // Fallback e cache do último valor válido.
@@ -54,7 +54,7 @@ class CircuitBreaker : public SimpleRefCount<CircuitBreaker> {
 
         CircuitBreakerState get_state() const;
 
-        void set_camera_caller(Ptr<RemoteCallService> camera_caller);
+        void set_camera_caller(Ptr<CameraCallService> camera_caller);
 
   
 };
