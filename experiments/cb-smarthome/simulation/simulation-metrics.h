@@ -52,15 +52,15 @@ class SimulationMetrics {
 
         double m_uptime_ms = 0;                 // Tempo de disponibilidade.
         double m_downtime_ms = 0;               // Tempo de indisponibilidade.
-        double m_availability = 0;              // Disponibilidade (%).
-        double m_unavailability = 0;            // Indisponibilidade (%).
+        double m_availability = 0;              // Disponibilidade.
+        double m_unavailability = 0;            // Indisponibilidade.
 
     public:
         static std::string csv_header() {
             return  "req_enviadas,req_sucesso,req_degradadas,req_falha,"
                     "tx_req_sucesso,tx_req_degradadas,tx_req_falha,"
                     "tr_medio_ms,tr_medio_sucesso_ms,tr_medio_degradadas_ms,tr_medio_falha_ms,duracao_experimento_ms,"
-                    "uptime_ms,downtime_ms,disponibilidade,indisponibilidade";
+                    "tempo_disponibilidade_ms,tempo_indisponibilidade_ms,disponibilidade,indisponibilidade";
         }
 
         std::string csv_row() const {

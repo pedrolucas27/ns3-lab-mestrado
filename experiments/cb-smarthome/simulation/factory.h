@@ -104,12 +104,12 @@ inline Ptr<IntegratedSurveillanceSystem> create_integrated_surveillance_system(
 }
 
 // Cria um serviço que faz a gestão de ciclos de chamadas as câmeras
-inline Ptr<RemoteCallService> create_camera_caller(
+inline Ptr<CameraCallService> create_camera_caller(
     Ptr<Node> node,
     std::vector<Ptr<CameraSystem>>& cameras_systems,
     double camera_timeout
 ){
-    return Create<RemoteCallService>(node, cameras_systems, Seconds(camera_timeout));
+    return Create<CameraCallService>(node, cameras_systems, Seconds(camera_timeout));
 }
 
 // Cria o sistema de eficiência energética (EES).

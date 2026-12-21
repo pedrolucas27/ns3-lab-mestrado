@@ -1,15 +1,6 @@
 #ifndef CB_SMARTHOME_TYPES_H
 #define CB_SMARTHOME_TYPES_H
 
-// Tipos de dados do experimento, centralizados por categoria:
-//
-//   1. Enumerações ............ estados e modos de implantação
-//   2. Mensagens do protocolo . structs serializadas na rede (namespace proto)
-//   3. Dados de domínio ....... valores trocados entre os componentes
-//   4. Callbacks .............. continuações das chamadas assíncronas
-//   5. Estado interno ......... registros de chamadas/ciclos em andamento
-//   6. Configuração ........... parâmetros lidos dos datasets CSV
-
 #include "ns3/address.h"
 #include "ns3/event-id.h"
 
@@ -214,7 +205,7 @@ struct CameraSetReply : proto::CycleStatus {
 // 4. Callbacks
 // =============================================================================
 
-// Resultado bruto de uma chamada individual (RemoteCallService).
+// Resultado bruto de uma chamada individual (CameraCallService).
 using CallResultCallback = std::function<void(bool timed_out, const proto::CameraReply& reply)>;
 
 // Resultado de um ciclo de câmeras (CircuitBreaker).
@@ -224,18 +215,10 @@ using CycleCallback = std::function<void(const CameraSetReply&)>;
 // 5. Estado interno das chamadas assíncronas
 // =============================================================================
 
-// RemoteCallService: chamada em voo, aguardando resposta ou expiração do prazo.
+// CameraCallService: chamada em voo, aguardando resposta ou expiração do prazo.
 struct PendingCall {
     CallResultCallback on_result;               // Continuação, invocada exatamente uma vez.
-    EventId timeout;                            // Evento de prazo, cancelado se a resposta chegar.
-};
-
-// Representa e estrutura de um ciclo de chamdas a camera
-struct CallCycle {
-    int request_id_sender;                      // Id referente a requisição do remetente (EES, ISS)
-    std::vector<proto::CameraReply> replies;    // Resposta de cada câmera, por índice.
-    int outstanding;                            // Câmeras que ainda não responderam.
-    std::vector<int> in_flight;                 // Chamadas em voo, canceladas se o ciclo terminar antes.
+    EventId timeout;                            // Evento de prazo, cancelado se a resposta chegar a tempo.
 };
 
 // CircuitBreaker: ciclo em andamento, uma requisição do ISS e as chamadas que ela gerou.
@@ -244,7 +227,6 @@ struct PendingCycle {
     CycleCallback on_reply;                     // Continuação, invocada ao fim do ciclo.
     std::vector<proto::CameraReply> replies;    // Resposta de cada câmera, por índice.
     int outstanding;                            // Câmeras que ainda não responderam.
-    std::vector<int> in_flight;                 // Chamadas em voo, canceladas se o ciclo terminar antes.
 };
 
 // ISS: ciclo do caminho direto, sem CB, uma requisição do EES e as chamadas que ela gerou.
@@ -253,7 +235,6 @@ struct DirectCycle {
     Address ees_address;                        // Remetente, para onde a resposta volta.
     std::vector<proto::CameraReply> replies;    // Resposta de cada câmera, por índice.
     int outstanding;                            // Câmeras que ainda não responderam.
-    std::vector<int> in_flight;                 // Chamadas em voo, canceladas se o ciclo terminar antes.
 };
 
 // ISS: requisição encaminhada ao gateway, aguardando o resultado do ciclo.
