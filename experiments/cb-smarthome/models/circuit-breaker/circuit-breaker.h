@@ -6,7 +6,7 @@
 #include "circuit-policy.h"
 #include "fallback-strategy.h"
 #include "../types.h"
-#include "../remote-call-service.h"
+#include "../camera-call-service.h"
 
 #include <cstddef>
 #include <functional>

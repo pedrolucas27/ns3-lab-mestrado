@@ -11,7 +11,7 @@
 
 #include "../circuit-breaker/circuit-breaker.h"
 #include "../types.h"
-#include "../remote-call-service.h"
+#include "../camera-call-service.h"
 #include "circuit-breaker-gateway.h"
 
 #include <map>

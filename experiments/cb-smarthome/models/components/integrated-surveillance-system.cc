@@ -37,7 +37,7 @@ void IntegratedSurveillanceSystem::set_gateway(Ptr<CircuitBreakerGateway> cb_gat
     m_gateway_timeout = timeout;
 }
 
-// Sorteia a câmera que "viu" o morador e devolve o cômodo dela.
+// Sorteia uma câmera que simula a detecção de presença do morador e devolve o cômodo dela.
 std::string simulate_location(const std::vector<proto::CameraReply>& cameras_replies){
     if (cameras_replies.empty()) return "not detected";
 
@@ -182,6 +182,7 @@ void IntegratedSurveillanceSystem::start_gateway_cycle(int ees_request_id, const
     PendingGatewayCall pending;
     pending.ees_address = ees_address;
     pending.timeout = Simulator::Schedule(m_gateway_timeout, &IntegratedSurveillanceSystem::on_gateway_timeout, this, ees_request_id);
+    
     m_gateway_calls[ees_request_id] = pending;
 }
 

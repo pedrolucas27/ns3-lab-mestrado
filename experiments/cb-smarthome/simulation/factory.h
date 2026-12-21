@@ -16,7 +16,7 @@
 #include "../models/circuit-breaker/circuit-policy.h"
 
 #include "../models/energy-buffer.h"
-#include "../models/remote-call-service.h"
+#include "../models/camera-call-service.h"
 
 #include "simulation-metrics.h"
 
