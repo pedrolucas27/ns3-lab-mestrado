@@ -28,7 +28,7 @@ class IntegratedSurveillanceSystem : public SimpleRefCount<IntegratedSurveillanc
     BreakerDeployment m_breaker_deployment;             // Indicador da implantação do CB.
     Ptr<Socket> m_server_socket;                        // Socket UDP que atende o EES.
 
-    Ptr<RemoteCallService> m_camera_caller;             // [Cenário sem CB] Serviço que consulta as câmeras diretamente.
+    Ptr<CameraCallService> m_camera_caller;             // [Cenário sem CB] Serviço que consulta as câmeras diretamente.
     Ptr<CircuitBreaker> m_circuit_breaker;              // [Cenário CB no ISS] CB que atua no ISS.
     Ptr<CircuitBreakerGateway> m_cb_gateway;            // [Cenário CB no gateway] Componente de gateway acionado pelo ISS.
 
@@ -61,7 +61,7 @@ class IntegratedSurveillanceSystem : public SimpleRefCount<IntegratedSurveillanc
 
     void set_circuit_breaker(Ptr<CircuitBreaker> circuit_breaker);
 
-    void set_camera_caller(Ptr<RemoteCallService> camera_caller);
+    void set_camera_caller(Ptr<CameraCallService> camera_caller);
 
     void set_gateway(Ptr<CircuitBreakerGateway> cb_gateway, Time timeout);
 

@@ -28,7 +28,7 @@ void IntegratedSurveillanceSystem::set_circuit_breaker(Ptr<CircuitBreaker> circu
     m_circuit_breaker = circuit_breaker;
 }
 
-void IntegratedSurveillanceSystem::set_camera_caller(Ptr<RemoteCallService> camera_caller){
+void IntegratedSurveillanceSystem::set_camera_caller(Ptr<CameraCallService> camera_caller){
     m_camera_caller = camera_caller;
 }
 
@@ -127,31 +127,22 @@ void IntegratedSurveillanceSystem::start_direct_cycle(int ees_request_id, const 
     cycle.outstanding = qtd_cameras;
     m_cycles[cycle_id] = std::move(cycle);
 
+    // As chamadas saem todas juntas; os resultados chegam depois, de forma assíncrona.
     for (int camera_index = 0; camera_index < qtd_cameras; ++camera_index){
-        if (m_cycles.find(cycle_id) == m_cycles.end()){
-            break; // Uma câmera já falhou: não consulta as seguintes.
-        }
-
-        const int call_id = m_camera_caller->call(camera_index, [this, cycle_id, camera_index](bool timed_out, const proto::CameraReply& reply){
+        m_camera_caller->call(camera_index, [this, cycle_id, camera_index](bool timed_out, const proto::CameraReply& reply){
             on_camera_result(cycle_id, camera_index, timed_out, reply);
         });
-
-        auto it = m_cycles.find(cycle_id); // Checa novamente, o ciclo pode ter terminado na chamada.
-        if (it != m_cycles.end()) it->second.in_flight.push_back(call_id);
     }
 }
 
 void IntegratedSurveillanceSystem::on_camera_result(int cycle_id, int camera_index, bool timed_out, const proto::CameraReply& reply){
-    auto it = m_cycles.find(cycle_id); // Nulo se o ciclo já terminou.
+    auto it = m_cycles.find(cycle_id); // Nulo se o ciclo já terminou: resultado ignorado.
     if (it == m_cycles.end()) return;
 
     DirectCycle& cycle = it->second;
     const Address ees_address = cycle.ees_address;
 
     if (timed_out || !reply.success){
-        // Ciclo concluído, cancela requests em voo
-        for (int call_id : cycle.in_flight) m_camera_caller->cancel(call_id);
-
         // Sem CB não há fallback, propaga a falha ao EES.
         proto::LocationResult computed_result {cycle.ees_request_id, false, false, ""};
 
@@ -164,9 +155,6 @@ void IntegratedSurveillanceSystem::on_camera_result(int cycle_id, int camera_ind
 
     // Não tendo mais requisição pendente no ciclo, encerra, computa o resultados e envia de volta ao ees
     if (cycle.outstanding == 0) {
-        // Ciclo concluído, cancela requests em voo
-        for (int call_id : cycle.in_flight) m_camera_caller->cancel(call_id);
-
         proto::LocationResult computed_result {cycle.ees_request_id, true, false, simulate_location(cycle.replies)};
         
         m_cycles.erase(it);
