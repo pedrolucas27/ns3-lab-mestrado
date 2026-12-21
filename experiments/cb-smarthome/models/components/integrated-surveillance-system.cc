@@ -175,10 +175,8 @@ void IntegratedSurveillanceSystem::on_camera_result(int cycle_id, int camera_ind
 }
 
 void IntegratedSurveillanceSystem::start_gateway_cycle(int ees_request_id, const Address& ees_address){
-    // Endereço e porta vêm do componente do gateway; o ciclo de câmeras é todo executado por ele.
     const Ipv4Address gateway_address = m_cb_gateway->get_node()->GetObject<Ipv4>()->GetAddress(1, 0).GetLocal();
 
-    // O id do EES é reaproveitado no gateway: é único e correlaciona a volta.
     m_gateway_socket->SendTo(proto::to_packet(proto::Request(ees_request_id).serialize()), 0, InetSocketAddress(gateway_address, CircuitBreakerGateway::GATEWAY_SERVER_PORT));
 
     PendingGatewayCall pending;

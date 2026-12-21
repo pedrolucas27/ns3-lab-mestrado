@@ -54,6 +54,8 @@ static void run(
     Simulator::Schedule(Seconds(5.0), &EnergyEfficientSystem::start, ees);
 
     Simulator::Run();
+    
+    metrics.finish_experiment(Simulator::Now());
     metrics.process_results();
 
     for (auto& camera : cameras) camera->stop();

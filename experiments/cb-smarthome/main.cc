@@ -4,10 +4,22 @@
 #include "simulation/simulation-config.h"
 
 #include <fstream>
+#include <chrono>
+#include <iomanip>
+#include <iostream>
 
 using namespace ns3;
 
+using Clock = std::chrono::steady_clock;
+
+static double elapsed_minutes(Clock::time_point start) {
+    return std::chrono::duration<double, std::ratio<60>>(Clock::now() - start).count();
+}
+
 int main() {
+    const auto total_start = Clock::now();
+    std::cout << std::fixed << std::setprecision(2);
+
     const std::string BASE = "../experiments/cb-smarthome/";
 
     auto cameras = SimulationConfig::load_camera_scenarios(BASE + "datasets/cameras.csv");
@@ -68,6 +80,8 @@ int main() {
         results << "iss_cb," << combination.camera_scenario << "," << combination.iss_scenario << "," << combination.cb_scenario << "," << combination.ees_scenario << ","
                 << cb_it->second.front().fallback << "," << metrics.csv_row() << std::endl;
     }
+
+    std::cout << "Tempo total: " << elapsed_minutes(total_start) << " min" << std::endl;
 
     return 0;
 }
