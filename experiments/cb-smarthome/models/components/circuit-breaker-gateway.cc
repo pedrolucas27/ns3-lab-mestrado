@@ -34,19 +34,17 @@ void CircuitBreakerGateway::stop() {
 }
 
 void CircuitBreakerGateway::handle_request(Ptr<Socket> socket) {
-    Ptr<Packet> packet; // Datagrama recebido do ISS.
-    Address from;       // Remetente, para onde o resultado do ciclo volta.
+    Ptr<Packet> packet;
+    Address from;
 
     while ((packet = socket->RecvFrom(from))) {
         proto::Request request;
-        if (!proto::Request::parse(proto::from_packet(packet), request)) {
-            NS_LOG_WARN("Gateway: requisição malformada do ISS. Descartada.");
-            continue;
-        }
+        if (!proto::Request::parse(proto::from_packet(packet), request)) { continue; }
 
         NS_LOG_INFO("Gateway: req=" << request.request_id << " recebida do ISS.");
 
-        m_circuit_breaker->call(request.request_id, [this, from](const CameraSetReply& reply) {
+        // O CB consulta as câmeras; o callback devolve o resultado ao ISS.
+        m_circuit_breaker->request_images(request.request_id, [this, from](const CameraSetReply& reply) {
             m_server_socket->SendTo(proto::to_packet(reply.serialize()), 0, from);
         });
     }

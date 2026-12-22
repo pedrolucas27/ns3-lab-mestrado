@@ -13,7 +13,7 @@ namespace ns3 {
 
 /* 
 Hop intermediário entre o ISS e as câmeras. Recebe a requisição do ISS,
-executa o ciclo de câmeras através do CB e devolve o resultado do ciclo.
+pede as imagens às câmeras através do CB e devolve o resultado.
 */
 class CircuitBreakerGateway : public SimpleRefCount<CircuitBreakerGateway> {
   private:
