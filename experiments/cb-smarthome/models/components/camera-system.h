@@ -17,60 +17,60 @@ namespace ns3 {
 
 // Classe que representa o sistema de câmera, incluindo a captura de imagens, armazenamento local, transmissao via socket UDP e gerenciamento de energia.
 class CameraSystem : public SimpleRefCount<CameraSystem> {
-private:
-    Ptr<Socket> m_socket;                             // Socket UDP que atende as chamadas do ISS.
+    private:
+        Ptr<Node> m_node;                                 // Nó associado da câmera em rede
+        Ptr<Socket> m_socket;                             // Socket UDP que atende as chamadas do ISS.
 
-    std::string m_camera_id;                          // Identificador único da câmera.
-    std::string m_location;                           // Localizacao da câmera (ex: "sala", "cozinha")
+        std::string m_camera_id;                          // Identificador único da câmera.
+        std::string m_location;                           // Localizacao da câmera (ex: "sala", "cozinha")
 
-    Ptr<Node> m_node;                                 // Nó associado da câmera em rede
-    Ptr<EnergyBuffer> m_energy_buffer;                // Buffer de energia associado a câmera
-    std::vector<MetadataImage> m_image_storage;       // Armazenamento local
+        Ptr<EnergyBuffer> m_energy_buffer;                // Buffer de energia associado a câmera
+        std::vector<MetadataImage> m_image_storage;       // Armazenamento local
 
-    double m_energy_per_capture;                      // Energia consumida por captura de imagem
-    double m_energy_per_transmission;                 // Energia consumida por transmissao de imagem
-    double m_min_energy_threshold;                    // Carga minima para responder a requisições externas
+        double m_energy_per_capture;                      // Energia consumida por captura de imagem
+        double m_energy_per_transmission;                 // Energia consumida por transmissao de imagem
+        double m_min_energy_threshold;                    // Carga minima para responder a requisições externas
 
-    double m_harvest_value;                           // Valor de energia colhida
-    double m_harvest_interval;                        // Intervalo de colheita de energia
-    double m_recording_interval;                      // Intervalo da gravação local autonoma
+        double m_harvest_value;                           // Valor de energia colhida
+        double m_harvest_interval;                        // Intervalo de colheita de energia
+        double m_recording_interval;                      // Intervalo da gravação local autonoma
 
-    EventId m_recording_event;                        // Evento agendado de gravação local
-    EventId m_harvest_event;                          // Evento agendado de colheita de energia
+        EventId m_recording_event;                        // Evento agendado de gravação local
+        EventId m_harvest_event;                          // Evento agendado de colheita de energia
 
-    void record_image();                              // Rotina que grava uma imagem localmente
+        void record_image();                              // Rotina que grava uma imagem localmente
 
-    void harvest_energy();                            // Rotina que simula a colheita de energia
+        void harvest_energy();                            // Rotina que simula a colheita de energia
 
-    void handle_request(Ptr<Socket> socket);          // Callback: responde a requisição recebida
+        void handle_request(Ptr<Socket> socket);          // Callback: responde a requisição recebida
 
-    proto::CameraReply process_request(int request_id);   // Processa a request e retorna o resultado da captura
+        proto::CameraReply process_request(int request_id);   // Processa a request e retorna o resultado da captura
 
-public:
-    static const int CAMERA_SERVER_PORT = 9000;
+    public:
+        static const int CAMERA_SERVER_PORT = 9000;
 
-    CameraSystem(
-        std::string camera_id,
-        std::string location,
-        Ptr<Node> node,
-        Ptr<EnergyBuffer> energy_buffer,
-        double energy_per_capture,
-        double energy_per_transmission,
-        double min_energy_threshold,
-        double harvest_value,
-        double harvest_interval,
-        double recording_interval
-    );
+        CameraSystem(
+            std::string camera_id,
+            std::string location,
+            Ptr<Node> node,
+            Ptr<EnergyBuffer> energy_buffer,
+            double energy_per_capture,
+            double energy_per_transmission,
+            double min_energy_threshold,
+            double harvest_value,
+            double harvest_interval,
+            double recording_interval
+        );
 
-    void start();                       // Inicializa o sistema de câmera (socket + eventos)
+        void start();                       // Inicializa o sistema de câmera (socket + eventos)
 
-    void stop();                        // Cancela eventos e fecha o socket
+        void stop();                        // Cancela eventos e fecha o socket
 
-    std::string get_camera_id();        // Retorna o ID da câmera
+        std::string get_camera_id();        // Retorna o ID da câmera
 
-    std::string get_location();         // Retorna a localização da câmera
+        std::string get_location();         // Retorna a localização da câmera
 
-    Ptr<Node> get_node();               // Retorna o nó associado a câmera
+        Ptr<Node> get_node();               // Retorna o nó associado a câmera
 };
 
 } // namespace ns3

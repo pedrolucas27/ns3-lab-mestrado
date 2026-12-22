@@ -25,8 +25,8 @@ class IntegratedSurveillanceSystem : public SimpleRefCount<IntegratedSurveillanc
     using CycleIterator = std::map<int, DirectCycle>::iterator;
 
     Ptr<Node> m_node;                                   // Nó do ns-3 onde este ISS executa.
-    BreakerDeployment m_breaker_deployment;             // Indicador da implantação do CB.
     Ptr<Socket> m_server_socket;                        // Socket UDP que atende o EES.
+    BreakerDeployment m_breaker_deployment;             // Indicador da implantação do CB.
 
     Ptr<CameraCallService> m_camera_caller;             // [Cenário sem CB] Serviço que consulta as câmeras diretamente.
     Ptr<CircuitBreaker> m_circuit_breaker;              // [Cenário CB no ISS] CB que atua no ISS.

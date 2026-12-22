@@ -25,7 +25,7 @@ class CircuitPolicy{
     /// Decide se a chamada pode sair. Pode transitar OPEN -> HALF_OPEN.
     bool allow_request();
 
-    /// Informa o desfecho de uma chamada que saiu. Pode abrir ou fechar o circuito.
+    /// Registra o desfecho de uma chamada que saiu.
     void record_result(CallOutcome outcome);
 
     CircuitBreakerState state() const;

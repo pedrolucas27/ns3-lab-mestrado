@@ -84,16 +84,12 @@ void IntegratedSurveillanceSystem::stop(){
 
 void IntegratedSurveillanceSystem::handle_request(Ptr<Socket> socket){
     Ptr<Packet> packet; // Datagrama recebido do EES.
-    Address from;       // Remetente, usado para devolver a resposta.
+    Address from;       // Endereço EES.
 
     while ((packet = socket->RecvFrom(from))){
         proto::Request request; // Pedido desserializado.
-        if (!proto::Request::parse(proto::from_packet(packet), request)){
-            NS_LOG_WARN("ISS: requisição malformada do EES. Descartada.");
-            continue;
-        }
+        if (!proto::Request::parse(proto::from_packet(packet), request)){ continue; }
 
-        NS_LOG_INFO("ISS: req=" << request.request_id << " recebida do EES.");
         start_cycle(request.request_id, from);
     }
 }
@@ -101,13 +97,9 @@ void IntegratedSurveillanceSystem::handle_request(Ptr<Socket> socket){
 void IntegratedSurveillanceSystem::start_cycle(int ees_request_id, const Address& ees_address){
     if(BreakerDeployment::NONE == m_breaker_deployment){     // Cenário sem CB.
         start_direct_cycle(ees_request_id, ees_address);
-
     } else if (BreakerDeployment::CALLER_NODE == m_breaker_deployment){
         m_circuit_breaker->call(ees_request_id, [this, ees_request_id, ees_address](const CameraSetReply& reply) {
-            
-            std::string location = simulate_location(reply.replies);
-            proto::LocationResult computed_result {reply.request_id, reply.success, reply.degraded, location};
-
+            proto::LocationResult computed_result {reply.request_id, reply.success, reply.degraded, simulate_location(reply.replies)};
             send_reply(ees_address, computed_result);
         });
     } else {                                                 // CB no gateway: hop adicional.
@@ -175,15 +167,12 @@ void IntegratedSurveillanceSystem::start_gateway_cycle(int ees_request_id, const
 }
 
 void IntegratedSurveillanceSystem::handle_gateway_response(Ptr<Socket> socket){
-    Ptr<Packet> packet; // Datagrama recebido do gateway.
+    Ptr<Packet> packet;
     Address from;
 
     while ((packet = socket->RecvFrom(from))){
         CameraSetReply reply;
-        if (!CameraSetReply::parse(proto::from_packet(packet), reply)){
-            NS_LOG_WARN("ISS: resposta malformada do gateway. Descartada.");
-            continue;
-        }
+        if (!CameraSetReply::parse(proto::from_packet(packet), reply)){ continue; }
 
         auto it = m_gateway_calls.find(reply.request_id); // Nulo se o prazo já expirou.
         if (it == m_gateway_calls.end()) continue;
@@ -192,8 +181,7 @@ void IntegratedSurveillanceSystem::handle_gateway_response(Ptr<Socket> socket){
         const Address ees_address = it->second.ees_address;
         m_gateway_calls.erase(it);
 
-        std::string location = simulate_location(reply.replies);
-        proto::LocationResult computed_result {reply.request_id, reply.success, reply.degraded, location};
+        proto::LocationResult computed_result {reply.request_id, reply.success, reply.degraded, simulate_location(reply.replies)};
 
         send_reply(ees_address, computed_result);
     }
@@ -205,8 +193,6 @@ void IntegratedSurveillanceSystem::on_gateway_timeout(int ees_request_id){
 
     const Address ees_address = it->second.ees_address;
     m_gateway_calls.erase(it);
-
-    NS_LOG_INFO("ISS: req=" << ees_request_id << " sem resposta do gateway (timeout).");
 
     proto::LocationResult computed_result {ees_request_id, false, false, ""};
     send_reply(ees_address, computed_result);

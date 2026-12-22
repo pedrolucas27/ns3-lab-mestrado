@@ -15,30 +15,29 @@
 
 namespace ns3{
 
-/* Orquestra as requisições as câmeras, define a política de execução e o fallback, 
-e reúne os resultados do ciclo das câmeras para o ISS.*/
+// Orquestra as requisições as câmeras, define a política de execução e o fallback.
 class CircuitBreaker : public SimpleRefCount<CircuitBreaker> {
     private:
         using CycleIterator = std::map<int, PendingCycle>::iterator;
 
+        Ptr<CameraCallService> m_camera_caller;                     // Serviço responsável por encaminhar as requisições às câmeras.
         
-        Ptr<CameraCallService> m_camera_caller;                                   // Serviço responsável por encaminhar as requisições às câmeras.
+        CircuitPolicy m_policy;                                     // Máquina de estados do circuito.
+        Ptr<FallbackStrategy> m_fallback;                           // Estratégia de fallback aplicada quando o circuito está aberto.
         
-        CircuitPolicy m_policy;                                             // Máquina de estados do circuito.
-        Ptr<FallbackStrategy> m_fallback;                                   // Fallback e cache do último valor válido.
-        
-        int m_next_cycle_id;                                                // Gerador do id interno de ciclo.
-        std::map<int, PendingCycle> m_cycles;                               // Ciclos em andamento, indexados por cycle_id.
+        int m_next_cycle_id;                                        // Gerador do id interno de ciclo.
+        std::map<int, PendingCycle> m_cycles;                       // Ciclos em andamento, indexados por cycle_id.
         
         void dispatch_camera(int cycle_id, int camera_index);
         void on_call_result(int cycle_id, int camera_index, bool timed_out, const proto::CameraReply& reply);
         void resolve_camera(CycleIterator it, int camera_index, const proto::CameraReply& reply);
 
-        void complete_cycle(CycleIterator it);                              // Todas as câmeras responderam: conjunto fresco.
-        void fallback_cycle(CycleIterator it);                              // Uma falhou: o fallback responde pelo ciclo inteiro.
+        void complete_cycle(CycleIterator it);                       // Todas as câmeras responderam: conjunto fresco.
+        void fallback_cycle(CycleIterator it);                       // Uma falhou: o fallback responde pelo ciclo inteiro.
         void finish_cycle(CycleIterator it, const CameraSetReply& result);
         
         void abort_cycle(CycleIterator it);
+    
     public:
         CircuitBreaker(
             const CircuitPolicy& policy,
