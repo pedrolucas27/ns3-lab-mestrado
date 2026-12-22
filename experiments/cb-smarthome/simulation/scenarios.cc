@@ -33,7 +33,7 @@ static std::vector<Ptr<CameraSystem>> setup_network(NodeContainer& nodes, const 
     for (int i = 0; i < 3; ++i) {
         const CameraConfig& c = cameras_config[i];
         cameras.push_back(create_camera_system(
-            c.camera_id, c.location, nodes.Get(i),
+            c.camera_id, nodes.Get(i),
             create_energy_buffer(c.initial_energy, c.energy_capacity),
             c.energy_per_capture, c.energy_per_transmission, c.min_energy_threshold,
             c.harvest_value, c.harvest_interval, c.recording_interval

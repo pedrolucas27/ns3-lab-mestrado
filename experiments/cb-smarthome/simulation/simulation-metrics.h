@@ -15,9 +15,9 @@ struct RequestRecord {
     int m_request_id;                  // Identificador da requisição.
     Time m_request_at;                 // Momento em que a requisição foi enviada.
     Time m_response_at;                // Momento em que a resposta foi recebida.
-    proto::LocationResult m_response;  // Resultado retornado para a requisição.
+    proto::IssReply m_response;  // Resultado retornado para a requisição.
 
-    explicit RequestRecord(int request_id, Time request_at, Time response_at, proto::LocationResult response):
+    explicit RequestRecord(int request_id, Time request_at, Time response_at, proto::IssReply response):
     m_request_id(request_id), m_request_at(request_at), m_response_at(response_at), m_response(response) {}
 };
 
@@ -28,8 +28,8 @@ class SimulationMetrics {
 
         int m_requests_sent = 0;                // Número de requests enviadas.
         int m_requests_success = 0;             // Resultado válido, só com respostas das câmeras.
-        int m_requests_degraded = 0;            // Resposta com ao menos uma resposta de fallback.
-        int m_requests_failed = 0;              // Sem resultado válido (inclui requisições sem resposta).
+        int m_requests_degraded = 0;            // Resposta mascarada pelo CB (última resposta válida).
+        int m_requests_failed = 0;              // Sem resultado válido (inclui fail-fast do CB).
 
         double m_tx_success = 0;                // Taxa de requisições processadas com sucesso.
         double m_tx_failed = 0;                 // Taxa de requisições que tiveram como retorno falha.
@@ -113,11 +113,11 @@ class SimulationMetrics {
         }
 
         // Registra a resposta e o tempo de resposta de cada requisição recebida pelo ISS.
-        void record_request(Time request_at, Time response_at, proto::LocationResult response){
+        void record_request(Time request_at, Time response_at, proto::IssReply response){
             RequestRecord record {response.request_id, request_at, response_at, response};
             m_records.push_back(record);
 
-            if(!response.success && !response.degraded_result){
+            if(response.code == ResponseCode::FAILURE){
                 mark_service_unavailable(response_at);
             } else {
                 mark_service_available(response_at);
@@ -141,15 +141,19 @@ class SimulationMetrics {
 
             for (const auto& record : m_records){
                 double response_time = calculate_duration(record.m_request_at, record.m_response_at);
-                if(record.m_response.degraded_result){
-                    m_requests_degraded++;
-                    sum_time_degraded += response_time;
-                } else if(record.m_response.success){
-                    m_requests_success++;
-                    sum_time_success += response_time;
-                } else {
-                    m_requests_failed++;
-                    sum_time_failed += response_time;
+                switch (record.m_response.code){
+                    case ResponseCode::SUCCESS:
+                        m_requests_success++;
+                        sum_time_success += response_time;
+                        break;
+                    case ResponseCode::DEGRADED:
+                        m_requests_degraded++;
+                        sum_time_degraded += response_time;
+                        break;
+                    case ResponseCode::FAILURE:
+                        m_requests_failed++;
+                        sum_time_failed += response_time;
+                        break;
                 }
             }
 
