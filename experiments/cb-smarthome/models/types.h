@@ -132,23 +132,19 @@ struct LocationResult {
     }
 };
 
-// --- Status de ciclo --------------------------------------------------------
-// Campos comuns a toda resposta de um ciclo de câmeras (local ou via gateway).
-struct CycleStatus {
+// --- Status do pedido de imagens --------------------------------------------
+// Campos comuns ao resultado de um pedido de imagens (local ou via gateway).
+struct ImagesStatus {
     int  request_id;    // Id da requisição do ISS.
     bool success;       // Todas as câmeras responderam com sucesso.
     bool degraded;      // Resposta produzida pelo fallback (circuito aberto).
 
-    CycleStatus() : request_id(0), success(false), degraded(false) {}
-    explicit CycleStatus(int id, bool success = false, bool degraded = false)
+    ImagesStatus() : request_id(0), success(false), degraded(false) {}
+    explicit ImagesStatus(int id, bool success = false, bool degraded = false)
         : request_id(id), success(success), degraded(degraded) {}
 };
 
 } // namespace proto
-
-// =============================================================================
-// 3. Dados de domínio
-// =============================================================================
 
 // Metadados de uma imagem capturada pela câmera.
 struct MetadataImage {
@@ -158,12 +154,12 @@ struct MetadataImage {
     MetadataImage() : timestamp(-1.0) {}
 };
 
-// Resultado de um ciclo completo: o que o CB devolve ao ISS por requisição do EES.
-struct CameraSetReply : proto::CycleStatus {
+// Resultado de um pedido de imagens a todas as câmeras: o que o CB devolve ao ISS por requisição do EES.
+struct CameraSetReply : proto::ImagesStatus {
     std::vector<proto::CameraReply> replies; // Conjunto de respostas das câmeras.
 
     // --- SET (Gateway -> ISS) ------------------------------------------------
-    // Cabeçalho do ciclo seguido dos campos de cada CameraReply (sem a tag RES).
+    // Cabeçalho com o status, seguido dos campos de cada CameraReply (sem a tag RES).
     std::string serialize() const {
         std::ostringstream out;
         out << proto::TAG_SET
@@ -201,19 +197,13 @@ struct CameraSetReply : proto::CycleStatus {
     }
 };
 
-// =============================================================================
-// 4. Callbacks
-// =============================================================================
 
 // Resultado bruto de uma chamada individual (CameraCallService).
 using CallResultCallback = std::function<void(bool timed_out, const proto::CameraReply& reply)>;
 
-// Resultado de um ciclo de câmeras (CircuitBreaker).
-using CycleCallback = std::function<void(const CameraSetReply&)>;
+// Recebe o resultado de um pedido de imagens a todas as câmeras (ISS e CircuitBreaker).
+using ImagesCallback = std::function<void(const CameraSetReply&)>;
 
-// =============================================================================
-// 5. Estado interno das chamadas assíncronas
-// =============================================================================
 
 // CameraCallService: chamada em voo, aguardando resposta ou expiração do prazo.
 struct PendingCall {
@@ -221,31 +211,50 @@ struct PendingCall {
     EventId timeout;                            // Evento de prazo, cancelado se a resposta chegar a tempo.
 };
 
-// CircuitBreaker: ciclo em andamento, uma requisição do ISS e as chamadas que ela gerou.
-struct PendingCycle {
-    int request_id;                             // Id da requisição referente ao ISS.
-    CycleCallback on_reply;                     // Continuação, invocada ao fim do ciclo.
+// Pedido de imagens em andamento: reúne as respostas de todas as câmeras para uma requisição do EES.
+struct PendingImageRequest {
+    int request_id;                             // Id da requisição do EES que originou o pedido.
+    ImagesCallback on_reply;                    // Quem recebe o resultado, invocado uma única vez. Vazio = pedido encerrado.
     std::vector<proto::CameraReply> replies;    // Resposta de cada câmera, por índice.
     int outstanding;                            // Câmeras que ainda não responderam.
+
+    PendingImageRequest(int request_id, int camera_count, ImagesCallback on_reply)
+        : request_id(request_id), on_reply(std::move(on_reply)), replies(camera_count), outstanding(camera_count) {}
+
+    // Indica se o resultado já foi entregue. Chamadas ainda em voo podem terminar depois disso.
+    bool finished() const { return !on_reply; }
+
+    // Encerra o pedido e entrega o resultado a quem o fez.
+    void finish(bool success, bool degraded, std::vector<proto::CameraReply> result) {
+        CameraSetReply reply;
+        reply.request_id = request_id;
+        reply.success = success;
+        reply.degraded = degraded;
+        reply.replies = std::move(result);
+
+        // Esvazia on_reply antes de invocar, para o pedido já constar como encerrado.
+        ImagesCallback callback = std::move(on_reply);
+        on_reply = nullptr;
+        callback(reply);
+    }
+
+    // Registra o resultado de uma câmera: uma falha encerra o pedido; a última resposta o completa.
+    void add_result(int camera_index, bool failed, const proto::CameraReply& reply) {
+        if (finished()) return;                 // Pedido já respondido: evita resposta duplicada ao EES.
+        if (failed) return finish(false, false, {});
+
+        replies[camera_index] = reply;
+        outstanding--;
+        if (outstanding == 0) finish(true, false, std::move(replies));
+    }
 };
 
-// ISS: ciclo do caminho direto, sem CB, uma requisição do EES e as chamadas que ela gerou.
-struct DirectCycle {
-    int ees_request_id;                         // Id do pedido do EES, devolvido na resposta.
-    Address ees_address;                        // Remetente, para onde a resposta volta.
-    std::vector<proto::CameraReply> replies;    // Resposta de cada câmera, por índice.
-    int outstanding;                            // Câmeras que ainda não responderam.
-};
-
-// ISS: requisição encaminhada ao gateway, aguardando o resultado do ciclo.
+// ISS: requisição encaminhada ao gateway, aguardando o resultado das câmeras.
 struct PendingGatewayCall {
     Address ees_address;                        // Remetente, para onde a resposta volta.
     EventId timeout;                            // Prazo de resposta do gateway.
 };
 
-// =============================================================================
-// 6. Configuração da simulação (linhas dos datasets CSV)
-// =============================================================================
 
 // Parâmetros de uma câmera (linha de cameras.csv).
 struct CameraConfig {

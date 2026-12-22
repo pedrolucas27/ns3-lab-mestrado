@@ -2,6 +2,7 @@
 
 #include "ns3/log.h"
 
+#include <memory>
 #include <utility>
 
 namespace ns3{
@@ -13,8 +14,7 @@ CircuitBreaker::CircuitBreaker(
     Ptr<FallbackStrategy> fallback
 )
     : m_policy(policy),
-    m_fallback(fallback),
-    m_next_cycle_id(0)
+    m_fallback(fallback)
 {}
 
 void CircuitBreaker::start(){
@@ -23,113 +23,47 @@ void CircuitBreaker::start(){
 
 void CircuitBreaker::stop(){
     m_camera_caller->stop();
-    m_cycles.clear();
 }
 
-void CircuitBreaker::call(int request_id, CycleCallback on_reply){
-    const int qtd_cameras = m_camera_caller->target_count();      // Quantas respostas o ciclo espera.
-    const int cycle_id = ++m_next_cycle_id;                       // Id interno, chave de m_cycles.
+void CircuitBreaker::request_images(int request_id, ImagesCallback on_reply){
+    const int camera_count = m_camera_caller->target_count();
 
-    PendingCycle cycle;
-    cycle.request_id = request_id;
-    cycle.on_reply = std::move(on_reply);
-    cycle.replies.assign(qtd_cameras, proto::CameraReply());
-    cycle.outstanding = qtd_cameras;
-    m_cycles[cycle_id] = std::move(cycle);
+    // Compartilhado pelos callbacks das chamadas, que vão preenchendo as respostas.
+    auto pending = std::make_shared<PendingImageRequest>(request_id, camera_count, std::move(on_reply));
 
-    for (int i = 0; i < qtd_cameras; ++i){
-        if (m_cycles.find(cycle_id) == m_cycles.end()) break; // Ciclo abortado: não consulta as seguintes.
-        dispatch_camera(cycle_id, i);
-    }
-}
+    for (int i = 0; i < camera_count; ++i){
+        // Circuito barrou: o fallback responde por todas as câmeras e as seguintes não são chamadas.
+        if (!m_policy.allow_request()){
+            return pending->finish(false, true, build_fallback_replies(request_id));
+        }
 
-void CircuitBreaker::dispatch_camera(int cycle_id, int camera_index){
-    auto it = m_cycles.find(cycle_id);
-    if (it == m_cycles.end()) return;
-
-    bool allow = m_policy.allow_request();
-    if (!allow){    // Circuito aberto, aplica fallback.
-        return fallback_cycle(it);
-    }
-
-    m_camera_caller->call(
-        camera_index,
-        [this, cycle_id, camera_index](bool timed_out, const proto::CameraReply& reply) {
-            on_call_result(cycle_id, camera_index, timed_out, reply);
+        m_camera_caller->request_image(i, [this, pending, i](bool timed_out, const proto::CameraReply& reply) {
+            on_camera_result(*pending, i, timed_out || !reply.success, reply);
         });
+    }
 }
 
-void CircuitBreaker::on_call_result(int cycle_id, int camera_index, bool timed_out, const proto::CameraReply& reply){
-    const bool failed = timed_out || !reply.success;
-
-    // Contabiliza, para cada requisição, o resultado que pode influenciar na abertura do circuito.
+void CircuitBreaker::on_camera_result(PendingImageRequest& pending, int camera_index, bool failed, const proto::CameraReply& reply){
     m_policy.record_result(failed ? CallOutcome::FAILURE : CallOutcome::SUCCESS);
 
-    auto it = m_cycles.find(cycle_id); // Nulo se o ciclo já terminou: não altera resposta nem cache.
-    if (it == m_cycles.end()) return;
+    if (pending.finished()) return; // Pedido já respondido.
 
-    if(failed) { return abort_cycle(it); }
-    
-    // Registra o resultado válido para ser recuperado posteriormente em caso de fallback de masking.
-    m_fallback->on_success(m_camera_caller->target_id(camera_index), reply);
-    resolve_camera(it, camera_index, reply);
-}
-
-void CircuitBreaker::resolve_camera(CycleIterator it, int camera_index, const proto::CameraReply& reply){
-    PendingCycle& cycle = it->second;
-    cycle.replies[camera_index] = reply;
-    cycle.outstanding = cycle.outstanding - 1;
-
-    if (cycle.outstanding == 0){
-        complete_cycle(it);
+    if (!failed){
+        // Guarda a resposta válida para o fallback de masking.
+        m_fallback->on_success(m_camera_caller->target_id(camera_index), reply);
     }
+
+    // Encerra o pedido se a câmera falhou ou se esta era a última resposta esperada.
+    pending.add_result(camera_index, failed, reply);
 }
 
-void CircuitBreaker::finish_cycle(CycleIterator it, const CameraSetReply& result){
-    // Após finalizar o ciclo, remove-o de pending e encaminha o resultado ao ISS.
-    CycleCallback on_reply = std::move(it->second.on_reply);
-    m_cycles.erase(it);
-    on_reply(result);
-}
-
-void CircuitBreaker::complete_cycle(CycleIterator it) {
-    CameraSetReply result;
-    result.request_id = it->second.request_id;
-    result.success = true;
-    result.degraded = false;
-    result.replies = it->second.replies;
-
-    finish_cycle(it, result);
-}
-
-void CircuitBreaker::fallback_cycle(CycleIterator it){
-    const int request_id = it->second.request_id;
-
-    NS_LOG_INFO("CB " << state_name(m_policy.state()) << ": fallback no ciclo " << request_id);
-
-    CameraSetReply result; // O fallback responde pelas câmeras todas.
-    result.request_id = request_id;
-    result.success = false;
-    result.degraded = true;
-
+std::vector<proto::CameraReply> CircuitBreaker::build_fallback_replies(int request_id){
+    std::vector<proto::CameraReply> replies;
     for (int i = 0; i < m_camera_caller->target_count(); ++i){
         proto::CameraReply reply = m_fallback->execute(m_camera_caller->target_id(i), request_id);
-        result.replies.push_back(reply);
+        replies.push_back(reply);
     }
-
-    finish_cycle(it, result);
-}
-
-void CircuitBreaker::abort_cycle(CycleIterator it){
-    NS_LOG_INFO("CB " << state_name(m_policy.state()) << ": ciclo " << it->second.request_id << " abortado por falha de câmera");
-
-    CameraSetReply result;
-    result.request_id = it->second.request_id;
-    result.success = false;
-    result.degraded = false;   // Fallback só com o circuito aberto.
-    result.replies = {};
-
-    finish_cycle(it, result);
+    return replies;
 }
 
 CircuitBreakerState CircuitBreaker::get_state() const{
