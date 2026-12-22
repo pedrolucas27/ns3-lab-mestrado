@@ -5,7 +5,7 @@
 
 namespace ns3 {
 
-// Falha rápida: devolve imediatamente uma resposta com success = false.
+// Falha rápida: devolve imediatamente uma resposta com success.
 class FailFastFallback : public FallbackStrategy {
 public:
     void on_success(const std::string&, const proto::CameraReply&) override {}

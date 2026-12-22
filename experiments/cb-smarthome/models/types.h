@@ -27,6 +27,22 @@ enum class CallOutcome {
     FAILURE
 };
 
+// Código de resposta de uma requisição de imagens (CB/Gateway -> ISS e ISS -> EES).
+enum class ResponseCode : int {
+    SUCCESS  = 0,   // Processada com sucesso: todas as câmeras responderam.
+    FAILURE  = 1,   // Sem resultado válido (falha de câmera, timeout ou fail-fast do CB).
+    DEGRADED = 2    // Resultado produzido pelo mascaramento do CB (última resposta válida).
+};
+
+inline std::string response_code_name(ResponseCode code) {
+    switch (code) {
+        case ResponseCode::SUCCESS:  return "SUCCESS";
+        case ResponseCode::FAILURE:  return "FAILURE";
+        case ResponseCode::DEGRADED: return "DEGRADED";
+    }
+    return "UNKNOWN";
+}
+
 // Onde o Circuit Breaker está implantado.
 enum class BreakerDeployment {
     NONE,
@@ -35,6 +51,21 @@ enum class BreakerDeployment {
 };
 
 namespace proto {
+
+inline int to_int(ResponseCode code) { return static_cast<int>(code); }
+
+inline bool to_code(const std::string& text, ResponseCode& out) {
+    int value = 0;
+    if (!to_uint(text, value)) return false;
+    switch (static_cast<ResponseCode>(value)) {
+        case ResponseCode::SUCCESS:
+        case ResponseCode::FAILURE:
+        case ResponseCode::DEGRADED:
+            out = static_cast<ResponseCode>(value);
+            return true;
+    }
+    return false;
+}
 
 // --- REQ (EES -> ISS, ISS -> CS e ISS -> GW) --------------------------------
 struct Request {
@@ -64,7 +95,6 @@ struct CameraReply {
     bool        success;            // Status do processamento e da transmissão.
     std::string image_id;           // Identificador da imagem.
     double      timestamp;          // Instante da captura da imagem.
-    std::string location;           // Ambiente ao qual a câmera está associada.
 
     CameraReply() : request_id(0), success(false), timestamp(-1.0) {}
 
@@ -76,7 +106,6 @@ struct CameraReply {
             << FIELD_SEP << sanitize(image_id)
             << FIELD_SEP;
         if (success) out << format_time(timestamp);
-        out << FIELD_SEP << sanitize(location);
         return out.str();
     }
 
@@ -86,48 +115,38 @@ struct CameraReply {
         if (!to_uint(f[1], out.request_id))              return false;
         if (!to_bool(f[2], out.success))                 return false;
         out.image_id = f[3];
-        out.location = f[5];
         if (out.success) {
             if (!to_double(f[4], out.timestamp))         return false;
             if (out.image_id.empty())                    return false;
-            if (out.location.empty())                    return false;
         }
         return true;
     }
 };
 
 // --- RES (ISS -> EES) -------------------------------------------------------
-struct LocationResult {
-    int         request_id;         // Identificador da requisição do EES.
-    bool        success;
-    std::string location;           // "Onde o morador" foi visto, resultado da computação.
-    bool        degraded_result;    // Se a resposta da requisição do fallback aplicado pelo CB.
+struct IssReply {
+    int          request_id;        // Identificador da requisição do EES.
+    ResponseCode code;              // Sucesso, falha ou degradada (mascaramento do CB).
 
-    LocationResult()
-        : request_id(0), success(false), degraded_result(false) {}
-        
-    LocationResult(int id, bool success, bool degraded, std::string location = "")
-    : request_id(id), success(success), location(std::move(location)), degraded_result(degraded) {}
+    IssReply()
+        : request_id(0), code(ResponseCode::FAILURE) {}
+
+    IssReply(int id, ResponseCode code)
+        : request_id(id), code(code) {}
 
     std::string serialize() const {
         std::ostringstream out;
         out << TAG_RES
             << FIELD_SEP << request_id
-            << FIELD_SEP << (success ? 1 : 0)
-            << FIELD_SEP << sanitize(location)
-            << FIELD_SEP << (degraded_result ? 1 : 0);
+            << FIELD_SEP << to_int(code);
         return out.str();
     }
 
-    // Sucesso sem localizacao e rejeitado.
-    static bool parse(const std::string& payload, LocationResult& out) {
+    static bool parse(const std::string& payload, IssReply& out) {
         std::vector<std::string> f = split(payload);
-        if (f.size() != RES_FIELDS || f[0] != TAG_RES)      return false;
-        if (!to_uint(f[1], out.request_id))                 return false;
-        if (!to_bool(f[2], out.success))                    return false;
-        out.location = f[3];
-        if (!to_bool(f[4], out.degraded_result))            return false;
-        if (out.success && out.location.empty())            return false;
+        if (f.size() != RES_FIELDS || f[0] != TAG_RES)  return false;
+        if (!to_uint(f[1], out.request_id))             return false;
+        if (!to_code(f[2], out.code))                   return false;
         return true;
     }
 };
@@ -135,13 +154,12 @@ struct LocationResult {
 // --- Status do pedido de imagens --------------------------------------------
 // Campos comuns ao resultado de um pedido de imagens (local ou via gateway).
 struct ImagesStatus {
-    int  request_id;    // Id da requisição do ISS.
-    bool success;       // Todas as câmeras responderam com sucesso.
-    bool degraded;      // Resposta produzida pelo fallback (circuito aberto).
+    int          request_id;    // Id da requisição do ISS.
+    ResponseCode code;          // Sucesso, falha (inclui fail-fast) ou degradada (mascaramento).
 
-    ImagesStatus() : request_id(0), success(false), degraded(false) {}
-    explicit ImagesStatus(int id, bool success = false, bool degraded = false)
-        : request_id(id), success(success), degraded(degraded) {}
+    ImagesStatus() : request_id(0), code(ResponseCode::FAILURE) {}
+    explicit ImagesStatus(int id, ResponseCode code = ResponseCode::FAILURE)
+        : request_id(id), code(code) {}
 };
 
 } // namespace proto
@@ -159,13 +177,12 @@ struct CameraSetReply : proto::ImagesStatus {
     std::vector<proto::CameraReply> replies; // Conjunto de respostas das câmeras.
 
     // --- SET (Gateway -> ISS) ------------------------------------------------
-    // Cabeçalho com o status, seguido dos campos de cada CameraReply (sem a tag RES).
+    // Cabeçalho com o código de resposta, seguido dos campos de cada CameraReply (sem a tag RES).
     std::string serialize() const {
         std::ostringstream out;
         out << proto::TAG_SET
             << proto::FIELD_SEP << request_id
-            << proto::FIELD_SEP << (success ? 1 : 0)
-            << proto::FIELD_SEP << (degraded ? 1 : 0)
+            << proto::FIELD_SEP << proto::to_int(code)
             << proto::FIELD_SEP << replies.size();
         for (const proto::CameraReply& reply : replies) {
             const std::string fields = reply.serialize();   // "RES;<campos>"
@@ -175,16 +192,15 @@ struct CameraSetReply : proto::ImagesStatus {
     }
 
     static bool parse(const std::string& payload, CameraSetReply& out) {
-        static const size_t HEADER = 5;                                  // SET;id;success;degraded;n
+        static const size_t HEADER = 4;                                  // SET;id;code;n
         static const size_t PER_CAMERA = proto::CAMERA_RES_FIELDS - 1;   // CameraReply sem a tag.
 
         std::vector<std::string> f = proto::split(payload);
         if (f.size() < HEADER || f[0] != proto::TAG_SET)  return false;
         if (!proto::to_uint(f[1], out.request_id))        return false;
-        if (!proto::to_bool(f[2], out.success))           return false;
-        if (!proto::to_bool(f[3], out.degraded))          return false;
+        if (!proto::to_code(f[2], out.code))              return false;
         int count = 0;
-        if (!proto::to_uint(f[4], count))                 return false;
+        if (!proto::to_uint(f[3], count))                 return false;
         if (f.size() != HEADER + PER_CAMERA * static_cast<size_t>(count)) return false;
 
         out.replies.assign(count, proto::CameraReply());
@@ -225,11 +241,10 @@ struct PendingImageRequest {
     bool finished() const { return !on_reply; }
 
     // Encerra o pedido e entrega o resultado a quem o fez.
-    void finish(bool success, bool degraded, std::vector<proto::CameraReply> result) {
+    void finish(ResponseCode code, std::vector<proto::CameraReply> result) {
         CameraSetReply reply;
         reply.request_id = request_id;
-        reply.success = success;
-        reply.degraded = degraded;
+        reply.code = code;
         reply.replies = std::move(result);
 
         // Esvazia on_reply antes de invocar, para o pedido já constar como encerrado.
@@ -241,11 +256,11 @@ struct PendingImageRequest {
     // Registra o resultado de uma câmera: uma falha encerra o pedido; a última resposta o completa.
     void add_result(int camera_index, bool failed, const proto::CameraReply& reply) {
         if (finished()) return;                 // Pedido já respondido: evita resposta duplicada ao EES.
-        if (failed) return finish(false, false, {});
+        if (failed) return finish(ResponseCode::FAILURE, {});
 
         replies[camera_index] = reply;
         outstanding--;
-        if (outstanding == 0) finish(true, false, std::move(replies));
+        if (outstanding == 0) finish(ResponseCode::SUCCESS, std::move(replies));
     }
 };
 
@@ -260,7 +275,6 @@ struct PendingGatewayCall {
 struct CameraConfig {
     int scenario_index;             // Cenário da linha
     std::string camera_id;
-    std::string location;
     double initial_energy;          // Energia inicial do buffer (J)
     double energy_capacity;         // Capacidade máxima do buffer (J)
     double energy_per_capture;      // Energia gasta por captura (J)

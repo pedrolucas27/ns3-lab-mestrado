@@ -23,8 +23,11 @@ class CircuitBreaker : public SimpleRefCount<CircuitBreaker> {
         // Trata o resultado de uma câmera.
         void on_camera_result(PendingImageRequest& pending, int camera_index, bool failed, const proto::CameraReply& reply);
 
-        // Monta a resposta do fallback para cada câmera.
-        std::vector<proto::CameraReply> build_fallback_replies(int request_id);
+        // Executa o fallback para cada câmera.
+        std::vector<proto::CameraReply> execute_fallback(int request_id);
+
+        // Código da resposta do fallback.
+        static ResponseCode fallback_code(const std::vector<proto::CameraReply>& replies);
 
     public:
         CircuitBreaker(

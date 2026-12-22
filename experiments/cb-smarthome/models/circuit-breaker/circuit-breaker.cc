@@ -31,7 +31,9 @@ void CircuitBreaker::request_images(int request_id, ImagesCallback on_reply){
 
     for (int i = 0; i < camera_count; ++i){
         if (!m_policy.allow_request()){
-            return pending->finish(false, true, build_fallback_replies(request_id));
+            std::vector<proto::CameraReply> replies = execute_fallback(request_id);
+            ResponseCode code = fallback_code(replies);
+            return pending->finish(code, std::move(replies));
         }
 
         m_camera_caller->request_image(i, [this, pending, i](bool timed_out, const proto::CameraReply& reply) {
@@ -53,13 +55,22 @@ void CircuitBreaker::on_camera_result(PendingImageRequest& pending, int camera_i
     pending.add_result(camera_index, failed, reply);
 }
 
-std::vector<proto::CameraReply> CircuitBreaker::build_fallback_replies(int request_id){
+std::vector<proto::CameraReply> CircuitBreaker::execute_fallback(int request_id){
     std::vector<proto::CameraReply> replies;
     for (int i = 0; i < m_camera_caller->target_count(); ++i){
         proto::CameraReply reply = m_fallback->execute(m_camera_caller->target_id(i), request_id);
         replies.push_back(reply);
     }
     return replies;
+}
+
+ResponseCode CircuitBreaker::fallback_code(const std::vector<proto::CameraReply>& replies){
+    // Mascaramento completo (toda câmera com última resposta válida) é degradado.
+    // Fail-fast, ou mascaramento sem resposta válida para alguma câmera, é falha.
+    for (const proto::CameraReply& reply : replies){
+        if (!reply.success) return ResponseCode::FAILURE;
+    }
+    return replies.empty() ? ResponseCode::FAILURE : ResponseCode::DEGRADED;
 }
 
 CircuitBreakerState CircuitBreaker::get_state() const{
