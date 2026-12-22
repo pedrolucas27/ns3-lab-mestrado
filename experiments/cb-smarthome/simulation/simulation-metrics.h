@@ -96,6 +96,22 @@ class SimulationMetrics {
             m_requests_sent++;
         }
 
+        // Registra o início de um período de indisponibilidade.
+        void mark_service_unavailable(Time at) {
+            if (m_service_available) {
+                m_outage_start = at;
+                m_service_available = false;
+            }
+        }
+
+        // Registra o fim de um período de indisponibilidade.
+        void mark_service_available(Time at) {
+            if (!m_service_available) {
+                m_downtime += (at - m_outage_start);
+                m_service_available = true;
+            }
+        }
+
         // Registra a resposta e o tempo de resposta de cada requisição recebida pelo ISS.
         void record_request(Time request_at, Time response_at, proto::LocationResult response){
             RequestRecord record {response.request_id, request_at, response_at, response};
@@ -111,22 +127,6 @@ class SimulationMetrics {
         // Calcula o intervalo de duração entre dois instantes (ms).
         double calculate_duration(Time start_at, Time end_at) {
             return (end_at - start_at).GetSeconds() * 1000.0;
-        }
-
-        // Registra o início de um período de indisponibilidade.
-        void mark_service_unavailable(Time at) {
-            if (m_service_available) {
-                m_outage_start = at;
-                m_service_available = false;
-            }
-        }
-
-        // Registra o fim de um período de indisponibilidade.
-        void mark_service_available(Time at) {
-            if (!m_service_available) {
-                m_downtime += (at - m_outage_start);
-                m_service_available = true;
-            }
         }
 
         // Processa as respostas armazenadas após o envio de todas as requisições.
