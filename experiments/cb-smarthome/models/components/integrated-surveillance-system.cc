@@ -100,13 +100,13 @@ void IntegratedSurveillanceSystem::request_images(int ees_request_id, const Addr
     };
 
     switch (m_breaker_deployment){
-        case BreakerDeployment::NONE:           // Sem CB: o ISS consulta as câmeras diretamente.
+        case BreakerDeployment::NONE:           
             request_images_directly(ees_request_id, std::move(on_reply));
             break;
-        case BreakerDeployment::CALLER_NODE:    // CB no ISS: as chamadas passam pelo circuito local.
+        case BreakerDeployment::CALLER_NODE:    
             m_circuit_breaker->request_images(ees_request_id, std::move(on_reply));
             break;
-        case BreakerDeployment::GATEWAY_NODE:   // CB no gateway: o resultado volta pela rede, em handle_gateway_response.
+        case BreakerDeployment::GATEWAY_NODE:   
             request_images_gateway(ees_request_id, ees_address);
             break;
         default:

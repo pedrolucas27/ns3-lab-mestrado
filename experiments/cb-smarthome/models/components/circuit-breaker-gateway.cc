@@ -43,7 +43,6 @@ void CircuitBreakerGateway::handle_request(Ptr<Socket> socket) {
 
         NS_LOG_INFO("Gateway: req=" << request.request_id << " recebida do ISS.");
 
-        // O CB consulta as câmeras; o callback devolve o resultado ao ISS.
         m_circuit_breaker->request_images(request.request_id, [this, from](const CameraSetReply& reply) {
             m_server_socket->SendTo(proto::to_packet(reply.serialize()), 0, from);
         });

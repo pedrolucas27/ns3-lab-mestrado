@@ -27,12 +27,9 @@ void CircuitBreaker::stop(){
 
 void CircuitBreaker::request_images(int request_id, ImagesCallback on_reply){
     const int camera_count = m_camera_caller->target_count();
-
-    // Compartilhado pelos callbacks das chamadas, que vão preenchendo as respostas.
     auto pending = std::make_shared<PendingImageRequest>(request_id, camera_count, std::move(on_reply));
 
     for (int i = 0; i < camera_count; ++i){
-        // Circuito barrou: o fallback responde por todas as câmeras e as seguintes não são chamadas.
         if (!m_policy.allow_request()){
             return pending->finish(false, true, build_fallback_replies(request_id));
         }
@@ -49,7 +46,6 @@ void CircuitBreaker::on_camera_result(PendingImageRequest& pending, int camera_i
     if (pending.finished()) return; // Pedido já respondido.
 
     if (!failed){
-        // Guarda a resposta válida para o fallback de masking.
         m_fallback->on_success(m_camera_caller->target_id(camera_index), reply);
     }
 
