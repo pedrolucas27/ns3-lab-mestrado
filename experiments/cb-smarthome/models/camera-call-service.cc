@@ -1,5 +1,6 @@
 #include "camera-call-service.h"
 
+#include "ns3/assert.h"
 #include "ns3/inet-socket-address.h"
 #include "ns3/ipv4.h"
 #include "ns3/log.h"
@@ -44,7 +45,7 @@ void CameraCallService::stop(){
     }
 }
 
-void CameraCallService::call(int target_index, CallResultCallback on_result){
+void CameraCallService::request_image(int target_index, CallResultCallback on_result){
     const int call_id = ++m_next_call_id; // Correlaciona este pedido com a resposta.
 
     m_socket->SendTo(proto::to_packet(proto::Request(call_id).serialize()), 0,
@@ -81,10 +82,8 @@ void CameraCallService::handle_response(Ptr<Socket> socket){
 }
 
 void CameraCallService::on_timeout(int call_id){
-    auto it = m_calls.find(call_id); // Nulo se a resposta chegou antes do prazo.
-    if (it == m_calls.end()){
-        return;
-    }
+    auto it = m_calls.find(call_id);
+    NS_ASSERT(it != m_calls.end()); // A resposta cancela este evento antes de remover a chamada.
 
     CallResultCallback on_result = std::move(it->second.on_result);
     m_calls.erase(it);

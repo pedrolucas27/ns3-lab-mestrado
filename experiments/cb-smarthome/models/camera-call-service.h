@@ -34,8 +34,8 @@ class CameraCallService : public SimpleRefCount<CameraCallService>{
     /// Cancela os prazos pendentes e fecha o socket.
     void stop();
 
-    /// Envia um pedido ao alvo. on_result é invocado exatamente uma vez: com a resposta ou no timeout.
-    void call(int target_index, CallResultCallback on_result);
+    /// Pede a imagem de uma câmera (alvo). on_result é invocado exatamente uma vez: com a resposta ou no timeout.
+    void request_image(int target_index, CallResultCallback on_result);
 
     int target_count() const;
 
