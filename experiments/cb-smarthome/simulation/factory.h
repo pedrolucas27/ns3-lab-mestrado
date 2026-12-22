@@ -33,7 +33,6 @@ inline Ptr<EnergyBuffer> create_energy_buffer(double initial_energy, double capa
 // Cria um sistema de câmera (CS).
 inline Ptr<CameraSystem> create_camera_system(
     std::string camera_id,
-    std::string location,
     Ptr<Node> node,
     Ptr<EnergyBuffer> energy_buffer,
     double energy_per_capture,
@@ -45,7 +44,6 @@ inline Ptr<CameraSystem> create_camera_system(
 ) {
     return Create<CameraSystem>(
         camera_id,
-        location,
         node,
         energy_buffer,
         energy_per_capture,

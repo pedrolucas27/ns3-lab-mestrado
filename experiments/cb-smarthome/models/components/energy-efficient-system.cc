@@ -70,8 +70,8 @@ void EnergyEfficientSystem::handle_response(Ptr<Socket> socket) {
     Address from;
 
     while ((packet = socket->RecvFrom(from))) {
-        proto::LocationResult reply;
-        if (!proto::LocationResult::parse(proto::from_packet(packet), reply)) {
+        proto::IssReply reply;
+        if (!proto::IssReply::parse(proto::from_packet(packet), reply)) {
             NS_LOG_WARN("Resposta malformada do ISS. Descartada.");
             continue;
         }

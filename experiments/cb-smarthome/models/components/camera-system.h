@@ -22,7 +22,6 @@ class CameraSystem : public SimpleRefCount<CameraSystem> {
         Ptr<Socket> m_socket;                             // Socket UDP que atende as chamadas do ISS.
 
         std::string m_camera_id;                          // Identificador único da câmera.
-        std::string m_location;                           // Localizacao da câmera (ex: "sala", "cozinha")
 
         Ptr<EnergyBuffer> m_energy_buffer;                // Buffer de energia associado a câmera
         std::vector<MetadataImage> m_image_storage;       // Armazenamento local
@@ -51,7 +50,6 @@ class CameraSystem : public SimpleRefCount<CameraSystem> {
 
         CameraSystem(
             std::string camera_id,
-            std::string location,
             Ptr<Node> node,
             Ptr<EnergyBuffer> energy_buffer,
             double energy_per_capture,
@@ -67,8 +65,6 @@ class CameraSystem : public SimpleRefCount<CameraSystem> {
         void stop();                        // Cancela eventos e fecha o socket
 
         std::string get_camera_id();        // Retorna o ID da câmera
-
-        std::string get_location();         // Retorna a localização da câmera
 
         Ptr<Node> get_node();               // Retorna o nó associado a câmera
 };

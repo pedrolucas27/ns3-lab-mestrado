@@ -5,11 +5,13 @@
 //
 //   EES -> ISS   REQ;<request_id>
 //   ISS -> CS    REQ;<request_id>
-//   CS  -> ISS   RES;<request_id>;<success>;<image_id>;<timestamp>;<location>
-//   ISS -> EES   RES;<request_id>;<success>;<location>;<degraded_result>
+//   CS  -> ISS   RES;<request_id>;<success>;<image_id>;<timestamp>
+//   ISS -> EES   RES;<request_id>;<code>
 //   ISS -> GW    REQ;<request_id>
-//   GW  -> ISS   SET;<request_id>;<success>;<degraded>;<n>;<camera_0>;...;<camera_n-1>
-//                (camera_i = <request_id>;<success>;<image_id>;<timestamp>;<location>, o CameraReply sem a tag)
+//   GW  -> ISS   SET;<request_id>;<code>;<n>;<camera_0>;...;<camera_n-1>
+//                (camera_i = <request_id>;<success>;<image_id>;<timestamp>, o CameraReply sem a tag)
+//
+//   <code> = ResponseCode: 0 = sucesso, 1 = falha (inclui fail-fast do CB), 2 = degradada (mascaramento do CB).
 
 #include "ns3/packet.h"
 #include "ns3/ptr.h"
@@ -28,8 +30,8 @@ static const char* TAG_RES   = "RES";
 static const char* TAG_SET   = "SET";
 
 static const size_t REQ_FIELDS = 2;
-static const size_t RES_FIELDS = 5;          // ISS -> EES.
-static const size_t CAMERA_RES_FIELDS = 6;   // CS -> ISS não carrega degraded_result.
+static const size_t RES_FIELDS = 3;          // ISS -> EES.
+static const size_t CAMERA_RES_FIELDS = 5;   // CS -> ISS.
 
 static const int TIME_PRECISION = 9;
 

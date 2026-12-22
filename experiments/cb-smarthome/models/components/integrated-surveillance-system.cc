@@ -10,7 +10,6 @@
 #include "ns3/udp-socket-factory.h"
 
 #include <memory>
-#include <random>
 #include <utility>
 
 namespace ns3 {
@@ -36,15 +35,6 @@ void IntegratedSurveillanceSystem::set_camera_caller(Ptr<CameraCallService> came
 void IntegratedSurveillanceSystem::set_gateway(Ptr<CircuitBreakerGateway> cb_gateway, Time timeout){
     m_cb_gateway = cb_gateway;
     m_gateway_timeout = timeout;
-}
-
-// Sorteia uma câmera que simula a detecção de presença do morador e devolve o cômodo dela.
-std::string simulate_location(const std::vector<proto::CameraReply>& cameras_replies){
-    if (cameras_replies.empty()) return "";
-
-    static thread_local std::mt19937 gen{std::random_device{}()};
-    std::uniform_int_distribution<int> comodo(0, static_cast<int>(cameras_replies.size()) - 1);
-    return cameras_replies[comodo(gen)].location;
 }
 
 void IntegratedSurveillanceSystem::start() {
@@ -164,13 +154,12 @@ void IntegratedSurveillanceSystem::on_gateway_timeout(int ees_request_id){
 
     CameraSetReply failure; // Sem resposta do gateway: falha, sem dados das câmeras.
     failure.request_id = ees_request_id;
-    failure.success = false;
+    failure.code = ResponseCode::FAILURE;
     reply_to_ees(ees_address, failure);
 }
 
 void IntegratedSurveillanceSystem::reply_to_ees(const Address& ees_address, const CameraSetReply& result){
-    const std::string location = (result.success || result.degraded) ? simulate_location(result.replies) : "";
-    const proto::LocationResult reply {result.request_id, result.success, result.degraded, location};
+    const proto::IssReply reply {result.request_id, result.code};
 
     m_server_socket->SendTo(proto::to_packet(reply.serialize()), 0, ees_address);
 }

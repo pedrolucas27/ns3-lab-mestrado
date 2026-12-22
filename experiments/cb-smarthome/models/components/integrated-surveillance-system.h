@@ -19,7 +19,7 @@
 
 namespace ns3{
 
-// Atende o EES, consulta as câmeras (via cb ou direto) e funde as respostas numa localização.
+// Atende o EES, consulta as câmeras (via cb ou direto) e devolve o código da resposta.
 class IntegratedSurveillanceSystem : public SimpleRefCount<IntegratedSurveillanceSystem>{
   private:
     Ptr<Node> m_node;                                   // Nó do ns-3 onde este ISS executa.
@@ -52,7 +52,7 @@ class IntegratedSurveillanceSystem : public SimpleRefCount<IntegratedSurveillanc
     // O gateway não respondeu no prazo: responde falha ao EES.
     void on_gateway_timeout(int ees_request_id);
 
-    // Computa a localização a partir das respostas das câmeras e responde ao EES.
+    // Responde ao EES com o código do resultado das câmeras.
     void reply_to_ees(const Address& ees_address, const CameraSetReply& result);
 
   public:
