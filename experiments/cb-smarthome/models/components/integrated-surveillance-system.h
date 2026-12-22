@@ -22,8 +22,6 @@ namespace ns3{
 // Atende o EES, consulta as câmeras (via cb ou direto) e funde as respostas numa localização.
 class IntegratedSurveillanceSystem : public SimpleRefCount<IntegratedSurveillanceSystem>{
   private:
-    using CycleIterator = std::map<int, DirectCycle>::iterator;
-
     Ptr<Node> m_node;                                   // Nó do ns-3 onde este ISS executa.
     Ptr<Socket> m_server_socket;                        // Socket UDP que atende o EES.
     BreakerDeployment m_breaker_deployment;             // Indicador da implantação do CB.
@@ -32,24 +30,30 @@ class IntegratedSurveillanceSystem : public SimpleRefCount<IntegratedSurveillanc
     Ptr<CircuitBreaker> m_circuit_breaker;              // [Cenário CB no ISS] CB que atua no ISS.
     Ptr<CircuitBreakerGateway> m_cb_gateway;            // [Cenário CB no gateway] Componente de gateway acionado pelo ISS.
 
-    int m_next_cycle_id;                                // Gerador do id de ciclo do caminho direto.
-    std::map<int, DirectCycle> m_cycles;                // Ciclos diretos em andamento, por cycle_id.
-
     Ptr<Socket> m_gateway_socket;                       // Socket UDP usado para falar com o gateway.
     Time m_gateway_timeout;                             // Prazo máximo de resposta do gateway.
     std::map<int, PendingGatewayCall> m_gateway_calls;  // Requisições no gateway, por ees_request_id.
 
-    void handle_request(Ptr<Socket> socket);
-    void start_cycle(int ees_request_id, const Address& ees_address);
+    // Recebe a requisição do EES e pede as imagens às câmeras.
+    void handle_ees_request(Ptr<Socket> socket);
 
-    void start_direct_cycle(int ees_request_id, const Address& ees_address);
-    void on_camera_result(int cycle_id, int camera_index, bool timed_out, const proto::CameraReply& reply);
+    // Pede as imagens pelo caminho da implantação: direto, pelo CB local ou pelo gateway.
+    void request_images(int ees_request_id, const Address& ees_address);
 
-    void start_gateway_cycle(int ees_request_id, const Address& ees_address);
+    // [Cenário sem CB] Pede a imagem de todas as câmeras e entrega o conjunto em on_reply.
+    void request_images_directly(int ees_request_id, ImagesCallback on_reply);
+
+    // [Cenário CB no gateway] Encaminha o pedido ao gateway e agenda o prazo da resposta.
+    void request_images_gateway(int ees_request_id, const Address& ees_address);
+    
+    // Recebe o resultado do gateway e responde ao EES.
     void handle_gateway_response(Ptr<Socket> socket);
+    
+    // O gateway não respondeu no prazo: responde falha ao EES.
     void on_gateway_timeout(int ees_request_id);
 
-    void send_reply(const Address& ees_address, const proto::LocationResult& reply);
+    // Computa a localização a partir das respostas das câmeras e responde ao EES.
+    void reply_to_ees(const Address& ees_address, const CameraSetReply& result);
 
   public:
     static const int ISS_SERVER_PORT = 9100;

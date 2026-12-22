@@ -103,7 +103,7 @@ inline Ptr<IntegratedSurveillanceSystem> create_integrated_surveillance_system(
     return Create<IntegratedSurveillanceSystem>(node, cb_deployment);
 }
 
-// Cria um serviço que faz a gestão de ciclos de chamadas as câmeras
+// Cria um serviço que faz a gestão das chamadas às câmeras
 inline Ptr<CameraCallService> create_camera_caller(
     Ptr<Node> node,
     std::vector<Ptr<CameraSystem>>& cameras_systems,
