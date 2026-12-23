@@ -7,12 +7,14 @@
 #include "ns3/socket.h"
 
 #include "../circuit-breaker/circuit-breaker.h"
-#include "../remote-call-service.h"
+#include "../camera-call-service.h"
 
 namespace ns3 {
 
-// Hop intermediário entre o ISS e as câmeras. Recebe a requisição do ISS,
-// executa o ciclo de câmeras através do CB e devolve o resultado do ciclo.
+/* 
+Hop intermediário entre o ISS e as câmeras. Recebe a requisição do ISS,
+pede as imagens às câmeras através do CB e devolve o resultado.
+*/
 class CircuitBreakerGateway : public SimpleRefCount<CircuitBreakerGateway> {
   private:
     Ptr<Node> m_node;                         // Nó do ns-3 onde o gateway executa.

@@ -4,18 +4,30 @@
 #include "simulation/simulation-config.h"
 
 #include <fstream>
+#include <chrono>
+#include <iomanip>
+#include <iostream>
 
 using namespace ns3;
 
+using Clock = std::chrono::steady_clock;
+
+static double elapsed_minutes(Clock::time_point start) {
+    return std::chrono::duration<double, std::ratio<60>>(Clock::now() - start).count();
+}
+
 int main() {
-    const std::string base = "../experiments/cb-smarthome/";
+    const auto total_start = Clock::now();
+    std::cout << std::fixed << std::setprecision(2);
 
-    auto cameras = SimulationConfig::load_camera_scenarios(base + "datasets/cameras.csv");
-    auto iss     = SimulationConfig::load_iss_scenarios(base + "datasets/iss.csv");
-    auto ees     = SimulationConfig::load_ees_scenarios(base + "datasets/ees.csv");
-    auto cb      = SimulationConfig::load_circuit_breaker_scenarios(base + "datasets/circuit-breaker.csv");
+    const std::string BASE = "../experiments/cb-smarthome/";
 
-    std::ofstream results(base + "results.csv");
+    auto cameras = SimulationConfig::load_camera_scenarios(BASE + "datasets/cameras.csv");
+    auto iss     = SimulationConfig::load_iss_scenarios(BASE + "datasets/iss.csv");
+    auto ees     = SimulationConfig::load_ees_scenarios(BASE + "datasets/ees.csv");
+    auto cb      = SimulationConfig::load_circuit_breaker_scenarios(BASE + "datasets/circuit-breaker.csv");
+
+    std::ofstream results(BASE + "results.csv");
     results << "cenario,cenario_cameras,cenario_iss,cenario_cb,cenario_ees,fallback,"
             << SimulationMetrics::csv_header() << "\n";
 
@@ -68,6 +80,8 @@ int main() {
         results << "iss_cb," << combination.camera_scenario << "," << combination.iss_scenario << "," << combination.cb_scenario << "," << combination.ees_scenario << ","
                 << cb_it->second.front().fallback << "," << metrics.csv_row() << std::endl;
     }
+
+    std::cout << "Tempo total: " << elapsed_minutes(total_start) << " min" << std::endl;
 
     return 0;
 }

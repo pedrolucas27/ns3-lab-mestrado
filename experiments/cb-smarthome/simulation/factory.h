@@ -1,5 +1,5 @@
-#ifndef SIMULATION_UTILS_H
-#define SIMULATION_UTILS_H
+#ifndef SIMULATION_FACTORY_H
+#define SIMULATION_FACTORY_H
 
 #include "ns3/core-module.h"
 #include "ns3/network-module.h"
@@ -14,10 +14,11 @@
 #include "../models/circuit-breaker/masking-fallback.h"
 #include "../models/circuit-breaker/circuit-breaker.h"
 #include "../models/circuit-breaker/circuit-policy.h"
-#include "../models/circuit-breaker/fallback-strategy.h"
 
 #include "../models/energy-buffer.h"
-#include "../models/remote-call-service.h"
+#include "../models/camera-call-service.h"
+
+#include "simulation-metrics.h"
 
 #include <string>
 #include <vector>
@@ -32,7 +33,6 @@ inline Ptr<EnergyBuffer> create_energy_buffer(double initial_energy, double capa
 // Cria um sistema de câmera (CS).
 inline Ptr<CameraSystem> create_camera_system(
     std::string camera_id,
-    std::string location,
     Ptr<Node> node,
     Ptr<EnergyBuffer> energy_buffer,
     double energy_per_capture,
@@ -44,7 +44,6 @@ inline Ptr<CameraSystem> create_camera_system(
 ) {
     return Create<CameraSystem>(
         camera_id,
-        location,
         node,
         energy_buffer,
         energy_per_capture,
@@ -102,13 +101,13 @@ inline Ptr<IntegratedSurveillanceSystem> create_integrated_surveillance_system(
     return Create<IntegratedSurveillanceSystem>(node, cb_deployment);
 }
 
-// Cria um serviço que faz a gestão de ciclos de chamadas as câmeras
-inline Ptr<RemoteCallService> create_camera_caller(
+// Cria um serviço que faz a gestão das chamadas às câmeras
+inline Ptr<CameraCallService> create_camera_caller(
     Ptr<Node> node,
     std::vector<Ptr<CameraSystem>>& cameras_systems,
     double camera_timeout
 ){
-    return Create<RemoteCallService>(node, cameras_systems, Seconds(camera_timeout));
+    return Create<CameraCallService>(node, cameras_systems, Seconds(camera_timeout));
 }
 
 // Cria o sistema de eficiência energética (EES).
@@ -124,4 +123,4 @@ inline Ptr<EnergyEfficientSystem> create_energy_efficient_system(
 
 } // namespace ns3
 
-#endif // SIMULATION_UTILS_H
+#endif // SIMULATION_FACTORY_H

@@ -7,7 +7,7 @@
 
 namespace ns3 {
 
-// Mascaramento: devolve a última resposta válida da câmera (falha se não houver).
+// Mascaramento: devolve a última resposta válida da câmera.
 class MaskingFallback : public FallbackStrategy {
     private:
         std::map<std::string, proto::CameraReply> m_last_valid;

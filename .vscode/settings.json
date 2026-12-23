@@ -1,5 +1,22 @@
 {
     "cmake.sourceDirectory": "${workspaceFolder}/ns-3.48",
     "cmake.buildDirectory": "${workspaceFolder}/ns-3.48/cmake-cache",
-    "cmake.configureOnOpen": false
+    "cmake.configureOnOpen": false,
+
+    // IntelliSense: os experimentos são abertos por experiments/, mas o compile_commands.json
+    // os registra pelo symlink ns-3.48/scratch/experiments. Sem estas flags o IntelliSense
+    // não acha os headers do ns-3 e acusa erros que o compilador não tem.
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/ns-3.48/cmake-cache/compile_commands.json",
+    "C_Cpp.default.includePath": [
+        "${workspaceFolder}/ns-3.48/build/include",
+        "/usr/include/libxml2"
+    ],
+    "C_Cpp.default.defines": [
+        "NS3_LOG_ENABLE",
+        "NS3_ASSERT_ENABLE",
+        "NS3_BUILD_PROFILE_DEBUG"
+    ],
+    "C_Cpp.default.cppStandard": "c++23",
+    "C_Cpp.default.compilerPath": "/usr/bin/c++",
+    "C_Cpp.default.intelliSenseMode": "linux-gcc-x64"
 }

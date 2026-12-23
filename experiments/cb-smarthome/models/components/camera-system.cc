@@ -1,5 +1,5 @@
 #include "camera-system.h"
-#include "../protocol.h"
+#include "../types.h"
 
 #include "ns3/log.h"
 #include "ns3/core-module.h"
@@ -14,7 +14,6 @@ NS_LOG_COMPONENT_DEFINE("CameraSystem");
 
 CameraSystem::CameraSystem(
     std::string camera_id,
-    std::string location,
     Ptr<Node> node,
     Ptr<EnergyBuffer> energy_buffer,
     double energy_per_capture,
@@ -25,7 +24,6 @@ CameraSystem::CameraSystem(
     double recording_interval
 ):
     m_camera_id(camera_id),
-    m_location(location),
     m_node(node),
     m_energy_buffer(energy_buffer),
     m_energy_per_capture(energy_per_capture),
@@ -106,7 +104,6 @@ proto::CameraReply CameraSystem::process_request(int request_id) {
     reply.success    = true;
     reply.image_id   = lastImage.image_id;
     reply.timestamp  = lastImage.timestamp;
-    reply.location   = m_location;
 
     m_energy_buffer->consume_energy(m_energy_per_transmission);
 
@@ -136,10 +133,6 @@ void CameraSystem::handle_request(Ptr<Socket> socket) {
 
 std::string CameraSystem::get_camera_id(){ 
     return m_camera_id; 
-}
-
-std::string CameraSystem::get_location(){ 
-    return m_location; 
 }
 
 Ptr<Node> CameraSystem::get_node(){ 

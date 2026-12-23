@@ -10,76 +10,50 @@
 #include "ns3/socket.h"
 
 #include "../circuit-breaker/circuit-breaker.h"
-#include "../protocol.h"
-#include "../remote-call-service.h"
+#include "../types.h"
+#include "../camera-call-service.h"
+#include "circuit-breaker-gateway.h"
 
 #include <map>
 #include <vector>
 
 namespace ns3{
 
-// Onde o Circuit Breaker está implantado
-enum class BreakerDeployment {
-    NONE,        
-    CALLER_NODE, 
-    GATEWAY_NODE
-};
-
-// Atende o EES, consulta as câmeras (via cb ou direto) e funde as respostas numa localização.
+// Atende o EES, consulta as câmeras (via cb ou direto) e devolve o código da resposta.
 class IntegratedSurveillanceSystem : public SimpleRefCount<IntegratedSurveillanceSystem>{
   private:
-    // Ciclo do caminho direto, sem CB: uma requisição do EES e as chamadas que ela gerou.
-    struct DirectCycle{
-        int ees_request_id;                       // Id do pedido do EES, devolvido na resposta.
-        Address ees_address;                      // Remetente, para onde a resposta volta.
-        std::vector<proto::CameraReply> replies;  // Resposta de cada câmera, por índice.
-        int outstanding;                          // Câmeras que ainda não responderam.
-        std::vector<int> in_flight;               // Chamadas em voo, canceladas se o ciclo terminar antes.
-    };
+    Ptr<Node> m_node;                                   // Nó do ns-3 onde este ISS executa.
+    Ptr<Socket> m_server_socket;                        // Socket UDP que atende o EES.
+    BreakerDeployment m_breaker_deployment;             // Indicador da implantação do CB.
 
-    using CycleIterator = std::map<int, DirectCycle>::iterator;
+    Ptr<CameraCallService> m_camera_caller;             // [Cenário sem CB] Serviço que consulta as câmeras diretamente.
+    Ptr<CircuitBreaker> m_circuit_breaker;              // [Cenário CB no ISS] CB que atua no ISS.
+    Ptr<CircuitBreakerGateway> m_cb_gateway;            // [Cenário CB no gateway] Componente de gateway acionado pelo ISS.
 
-    // Requisição encaminhada ao gateway, aguardando o resultado do ciclo.
-    struct PendingGatewayCall{
-        Address ees_address;                      // Remetente, para onde a resposta volta.
-        EventId timeout;                          // Prazo de resposta do gateway.
-    };
+    Ptr<Socket> m_gateway_socket;                       // Socket UDP usado para falar com o gateway.
+    Time m_gateway_timeout;                             // Prazo máximo de resposta do gateway.
+    std::map<int, PendingGatewayCall> m_gateway_calls;  // Requisições no gateway, por ees_request_id.
 
-    Ptr<Node> m_node;                               // Nó do ns-3 onde este ISS executa.
-    Ptr<Socket> m_server_socket;                    // Socket UDP que atende o EES.
-    BreakerDeployment m_breaker_deployment;         // Indicador da implantação do CB.
+    // Recebe a requisição do EES e pede as imagens às câmeras.
+    void handle_ees_request(Ptr<Socket> socket);
 
-    Ptr<RemoteCallService> m_camera_caller;         // Serviço que consulta as câmeras.
-    Ptr<CircuitBreaker> m_circuit_breaker;          // Opcional: nulo no cenário sem CB.
+    // Pede as imagens pelo caminho da implantação: direto, pelo CB local ou pelo gateway.
+    void request_images(int ees_request_id, const Address& ees_address);
 
-    int m_next_cycle_id;                            // Gerador do id de ciclo do caminho direto.
-    std::map<int, DirectCycle> m_cycles;            // Ciclos diretos em andamento, por cycle_id.
+    // [Cenário sem CB] Pede a imagem de todas as câmeras e entrega o conjunto em on_reply.
+    void request_images_directly(int ees_request_id, ImagesCallback on_reply);
 
-    Ptr<Node> m_gateway_node;                       // Nó do gateway (implantação GATEWAY_NODE).
-    Ipv4Address m_gateway_address;                  // Endereço do gateway, resolvido em start().
-    Ptr<Socket> m_gateway_socket;                   // Socket UDP usado para falar com o gateway.
-    Time m_gateway_timeout;                         // Prazo máximo de resposta do gateway.
-    std::map<int, PendingGatewayCall> m_gateway_calls; // Requisições no gateway, por ees_request_id.
-
-    void handle_request(Ptr<Socket> socket);
-    void start_cycle(int ees_request_id, const Address& ees_address);
-
-    void start_direct_cycle(int ees_request_id, const Address& ees_address);
-    void on_camera_result(int cycle_id, int camera_index, bool timed_out, const proto::CameraReply& reply);
-    void finish_direct_cycle(CycleIterator it, bool success);
-
-    void start_gateway_cycle(int ees_request_id, const Address& ees_address);
+    // [Cenário CB no gateway] Encaminha o pedido ao gateway e agenda o prazo da resposta.
+    void request_images_gateway(int ees_request_id, const Address& ees_address);
+    
+    // Recebe o resultado do gateway e responde ao EES.
     void handle_gateway_response(Ptr<Socket> socket);
+    
+    // O gateway não respondeu no prazo: responde falha ao EES.
     void on_gateway_timeout(int ees_request_id);
 
-    // Funde o resultado de um ciclo com CB (local ou no gateway) e responde ao EES.
-    void reply_cycle_result(int ees_request_id, const Address& ees_address, bool success, bool degraded,
-                            const std::vector<std::string>& locations);
-
-    void send_reply(const Address& ees_address, const proto::LocationResult& reply);
-
-    // Índice da câmera que relatou presença.
-    int locate() const;
+    // Responde ao EES com o código do resultado das câmeras.
+    void reply_to_ees(const Address& ees_address, const CameraSetReply& result);
 
   public:
     static const int ISS_SERVER_PORT = 9100;
@@ -91,10 +65,9 @@ class IntegratedSurveillanceSystem : public SimpleRefCount<IntegratedSurveillanc
 
     void set_circuit_breaker(Ptr<CircuitBreaker> circuit_breaker);
 
-    void set_camera_caller(Ptr<RemoteCallService> camera_caller);
+    void set_camera_caller(Ptr<CameraCallService> camera_caller);
 
-    // Implantação GATEWAY_NODE: nó do gateway e prazo de espera pela resposta dele.
-    void set_gateway(Ptr<Node> gateway_node, Time timeout);
+    void set_gateway(Ptr<CircuitBreakerGateway> cb_gateway, Time timeout);
 
     void start();
 

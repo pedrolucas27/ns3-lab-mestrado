@@ -2,7 +2,7 @@
 #define FALLBACK_STRATEGY_H
 
 #include "ns3/simple-ref-count.h"
-#include "../protocol.h"
+#include "../types.h"
 
 #include <string>
 

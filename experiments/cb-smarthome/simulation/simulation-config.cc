@@ -12,7 +12,6 @@ std::vector<CameraConfig> SimulationConfig::load_camera_configs(const std::strin
         CameraConfig c;
         c.scenario_index          = get_int(row, "scenario_index", path);
         c.camera_id               = get_field(row, "camera_id", path);
-        c.location                = get_field(row, "location", path);
         c.initial_energy          = get_double(row, "initial_energy", path);
         c.energy_capacity         = get_double(row, "energy_capacity", path);
         c.energy_per_capture      = get_double(row, "energy_per_capture", path);
