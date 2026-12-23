@@ -38,7 +38,11 @@ std::vector<IssConfig> SimulationConfig::load_iss_configs(const std::string& pat
     for (const CsvRow& row : read_csv(path)) {
         IssConfig c;
         c.scenario_index = get_int(row, "scenario_index", path);
-        c.camera_timeout = get_double(row, "camera_timeout", path);
+        c.camera_timeout  = get_double(row, "camera_timeout", path);
+        c.gateway_timeout = get_double(row, "gateway_timeout", path);
+        if (c.gateway_timeout <= 0) {
+            throw std::runtime_error("gateway_timeout deve ser positivo em " + path);
+        }
         configs.push_back(c);
     }
     return configs;

@@ -10,9 +10,6 @@ namespace ns3 {
 
 NS_LOG_COMPONENT_DEFINE("SmartHomeScenarios");
 
-// Folga do prazo do ISS para o gateway, além do timeout das câmeras.
-static const double GATEWAY_TIMEOUT_MARGIN = 0.05; // s
-
 // Cria os nós (0-2: câmeras, 3: ISS, 4: EES, 5: gateway, se houver), a rede CSMA e as câmeras.
 static std::vector<Ptr<CameraSystem>> setup_network(NodeContainer& nodes, const std::vector<CameraConfig>& cameras_config, int node_count = 5) {
     nodes.Create(node_count);
@@ -139,7 +136,7 @@ void execute_gateway_cb(
     Ptr<CircuitBreakerGateway> gateway = create_circuit_breaker_gateway(nodes.Get(5), circuit_breaker);
 
     Ptr<IntegratedSurveillanceSystem> iss = create_integrated_surveillance_system(nodes.Get(3), BreakerDeployment::GATEWAY_NODE);
-    iss->set_gateway(gateway, Seconds(iss_config.camera_timeout + GATEWAY_TIMEOUT_MARGIN));
+    iss->set_gateway(gateway, Seconds(iss_config.gateway_timeout));
 
     Ptr<EnergyEfficientSystem> ees = create_energy_efficient_system(nodes.Get(4), iss, ees_config.requests_total, ees_config.request_interval, metrics);
 
