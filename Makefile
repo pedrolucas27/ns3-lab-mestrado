@@ -7,7 +7,7 @@ BUILD_PROFILE ?= default
 # Número de jobs paralelos (0 = automático)
 JOBS ?= 0
 
-# Experimento para `make run` (ex.: throttling/main, circuit-breaker/main)
+# Experimento para `make run` (ex.: cb-smarthome/main, cb-smarthome/main-ofat)
 EXP ?=
 
 # Argumentos repassados ao executar um experimento
@@ -30,8 +30,7 @@ help:
 	@echo ""
 	@echo "Exemplos:"
 	@echo "  make configure build"
-	@echo "  make run"
-	@echo "  make run EXP=throttling/main"
+	@echo "  make run EXP=cb-smarthome/main-ofat"
 	@echo "  make run EXP=circuit-breaker/main RUN_ARGS='--help'"
 
 deps:
@@ -47,13 +46,13 @@ rebuild: distclean configure build
 
 run: build
 ifeq ($(strip $(EXP)),)
-	$(error Informe o experimento: make run EXP=throttling/main ou EXP=circuit-breaker/main)
+	$(error Informe o experimento: make run EXP=cb-smarthome/main-ofat (veja `make list`))
 endif
 	$(NS3) run experiments/$(EXP) -- $(RUN_ARGS)
 
 list:
 	@echo "Experimentos disponíveis:"
-	@find experiments -name 'main.cc' -printf '%P\n' 2>/dev/null | sed 's/\.cc$$//' | sed 's/^/  - /'
+	@find experiments -name 'main*.cc' -printf '%P\n' 2>/dev/null | sed 's/\.cc$$//' | sed 's/^/  - /'
 
 clean:
 	$(NS3) clean

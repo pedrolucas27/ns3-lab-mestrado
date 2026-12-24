@@ -18,6 +18,9 @@ ns-3.48.tar.bz2
 ns-3.48/.vscode/
 .vscode/
 
+# Python
+__pycache__/
+
 # Saídas de experimentos
 results/
 *.pcap

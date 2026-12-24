@@ -1,0 +1,35 @@
+# Configuração do OFAT: um fator varia por vez e os demais ficam no valor `base`.
+#
+# Para cada fator:
+#   base   = valor usado enquanto os outros fatores variam
+#   niveis = valores a testar (o valor base é incluído automaticamente; [] = fator fixo)
+
+# Fatores a simular. [] = todos os que têm níveis.
+# Ex.: fatores = ["harvest_value", "failure_rate_threshold"]
+fatores = []
+
+[cameras]
+initial_energy          = { base = 100.0, niveis = [40.0, 60.0, 80.0] }
+energy_capacity         = { base = 100.0, niveis = [150.0, 200.0, 300.0] }
+energy_per_capture      = { base = 5.0,   niveis = [2.5, 7.5, 10.0, 15.0] }
+energy_per_transmission = { base = 10.0,  niveis = [5.0, 6.0, 7.5, 12.5, 15.0, 20.0] }
+min_energy_threshold    = { base = 30.0,  niveis = [10.0, 20.0, 40.0, 50.0] }
+harvest_value           = { base = 10.0,  niveis = [5.0, 7.5, 12.5, 15.0, 20.0, 25.0] }
+harvest_interval        = { base = 10.0,  niveis = [5.0, 6.0, 7.5, 8.0, 9.0, 15.0, 20.0] }
+recording_interval      = { base = 30.0,  niveis = [10.0, 15.0, 20.0, 60.0, 120.0] }
+
+[ees]
+requests_total   = { base = 1000, niveis = [250, 500, 2000, 4000] }
+request_interval = { base = 5.0,  niveis = [2.0, 3.0, 6.0, 7.0, 8.0, 10.0, 15.0] }
+
+[iss]
+camera_timeout  = { base = 0.2,  niveis = [0.05, 0.1, 0.15] }
+gateway_timeout = { base = 0.25, niveis = [0.3, 0.5, 1.0] }
+
+[circuit-breaker]
+open_state_duration          = { base = 60.0,  niveis = [10.0, 30.0, 90.0, 120.0, 240.0, 480.0] }
+window_duration              = { base = 120.0, niveis = [30.0, 60.0, 90.0, 180.0, 240.0, 480.0] }
+failure_rate_threshold       = { base = 0.5,   niveis = [0.3, 0.4, 0.55, 0.6, 0.65, 0.7] }
+minimum_number_of_calls      = { base = 10,    niveis = [5, 20, 40, 60] }
+permitted_calls_in_half_open = { base = 5,     niveis = [3, 6, 9, 15] }
+fallback                     = { base = "masking", niveis = ["fail_fast"] }
