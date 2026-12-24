@@ -34,15 +34,6 @@ enum class ResponseCode : int {
     DEGRADED = 2    // Resultado produzido pelo mascaramento do CB (última resposta válida).
 };
 
-inline std::string response_code_name(ResponseCode code) {
-    switch (code) {
-        case ResponseCode::SUCCESS:  return "SUCCESS";
-        case ResponseCode::FAILURE:  return "FAILURE";
-        case ResponseCode::DEGRADED: return "DEGRADED";
-    }
-    return "UNKNOWN";
-}
-
 // Onde o Circuit Breaker está implantado.
 enum class BreakerDeployment {
     NONE,
@@ -289,6 +280,7 @@ struct CameraConfig {
 struct IssConfig {
     int scenario_index;             // Cenário da linha
     double camera_timeout;          // Timeout por câmera (s)
+    double gateway_timeout;         // Prazo do ISS para a resposta do gateway (s); só nos cenários com gateway
 };
 
 // Parâmetros do EES (linha de ees.csv).

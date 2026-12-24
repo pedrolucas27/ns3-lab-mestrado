@@ -3,7 +3,6 @@
 
 #include <sstream>
 #include <string>
-#include <map>
 #include <iomanip>
 #include "ns3/core-module.h"
 
