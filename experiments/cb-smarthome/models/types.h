@@ -34,15 +34,6 @@ enum class ResponseCode : int {
     DEGRADED = 2    // Resultado produzido pelo mascaramento do CB (última resposta válida).
 };
 
-inline std::string response_code_name(ResponseCode code) {
-    switch (code) {
-        case ResponseCode::SUCCESS:  return "SUCCESS";
-        case ResponseCode::FAILURE:  return "FAILURE";
-        case ResponseCode::DEGRADED: return "DEGRADED";
-    }
-    return "UNKNOWN";
-}
-
 // Onde o Circuit Breaker está implantado.
 enum class BreakerDeployment {
     NONE,

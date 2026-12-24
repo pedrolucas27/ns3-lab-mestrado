@@ -5,7 +5,6 @@
 #include "ns3/fatal-error.h"
 #include "ns3/inet-socket-address.h"
 #include "ns3/ipv4.h"
-#include "ns3/log.h"
 #include "ns3/simulator.h"
 #include "ns3/udp-socket-factory.h"
 
@@ -13,8 +12,6 @@
 #include <utility>
 
 namespace ns3 {
-
-NS_LOG_COMPONENT_DEFINE("IntegratedSurveillanceSystem");
 
 IntegratedSurveillanceSystem::IntegratedSurveillanceSystem(
     Ptr<Node> node,

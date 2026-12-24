@@ -1,13 +1,9 @@
 #include "circuit-breaker.h"
 
-#include "ns3/log.h"
-
 #include <memory>
 #include <utility>
 
 namespace ns3{
-
-NS_LOG_COMPONENT_DEFINE("CircuitBreaker");
 
 CircuitBreaker::CircuitBreaker(
     const CircuitPolicy& policy,

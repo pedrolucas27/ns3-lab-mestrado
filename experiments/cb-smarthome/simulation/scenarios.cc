@@ -8,8 +8,6 @@
 
 namespace ns3 {
 
-NS_LOG_COMPONENT_DEFINE("SmartHomeScenarios");
-
 // Cria os nós (0-2: câmeras, 3: ISS, 4: EES, 5: gateway, se houver), a rede CSMA e as câmeras.
 static std::vector<Ptr<CameraSystem>> setup_network(NodeContainer& nodes, const std::vector<CameraConfig>& cameras_config, int node_count = 5) {
     nodes.Create(node_count);
