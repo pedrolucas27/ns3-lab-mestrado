@@ -35,21 +35,17 @@ make configure
 # 2. Compilar simulador + experimentos
 make build
 
-# 3. Executar o experimento padrão
-make run
+# 3. Executar um experimento
+make run EXP=cb-smarthome/main
 ```
 
 Ou tudo de uma vez após clonar o repositório:
 
 ```bash
-make configure build run
+make configure build run EXP=cb-smarthome/main
 ```
 
-Saída esperada:
-
-```
-Experimento hello-simulator executado com sucesso.
-```
+`EXP` é obrigatório: sem ele, `make run` para com uma mensagem de erro. Use `make list` para ver as opções.
 
 ## Comandos disponíveis
 
@@ -58,7 +54,7 @@ Experimento hello-simulator executado com sucesso.
 | `make deps` | Verifica dependências instaladas |
 | `make configure` | Configura o build do ns-3 |
 | `make build` | Compila simulador e experimentos |
-| `make run` | Compila (se necessário) e executa um experimento |
+| `make run EXP=...` | Compila (se necessário) e executa um experimento |
 | `make list` | Lista experimentos em `experiments/` |
 | `make clean` | Remove artefatos de compilação |
 | `make distclean` | Remove build e cache do CMake |
@@ -67,23 +63,23 @@ Experimento hello-simulator executado com sucesso.
 
 ### Criar e executar um experimento novo
 
-1. Coloque um `.cc` com `main()` em `experiments/` (symlink em `ns-3.48/scratch/experiments`). O `experiments/CMakeLists.txt` gera um executável por arquivo; sem ele o ns-3 recusa dois `main()` na mesma pasta.
+1. Crie uma pasta em `experiments/` com um `main.cc` e um `CMakeLists.txt` (copie o de `experiments/cb-smarthome/`, ajustando os nomes). Cada `.cc` na raiz da pasta vira um executável. `ns-3.48/scratch/experiments` é um link para `experiments/`.
 2. Inclua módulos com `"ns3/<modulo>-module.h"` (ex.: `"ns3/applications-module.h"` para eco UDP). Não use includes de sistema como `<udp-echo-helper.h>`.
 3. Compile e rode pelo nome **sem** `.cc`:
 
 ```bash
 make list
-make run EXP=simulator-1
+make run EXP=meu-experimento/main
 ```
 
 ### Executar um experimento específico
 
 ```bash
-make run EXP=hello-simulator
+make run EXP=cb-smarthome/main-ofat
 ```
 
 ### Passar argumentos ao experimento
 
 ```bash
-make run EXP=hello-simulator RUN_ARGS="--help"
+make run EXP=circuit-breaker/main RUN_ARGS="--help"
 ```

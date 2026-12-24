@@ -32,12 +32,12 @@ int main() {
 
     const std::string BASE = "../experiments/cb-smarthome/";
 
-    auto cameras = SimulationConfig::load_camera_scenarios(BASE + "ofat/datasets/cameras.csv");
-    auto iss     = SimulationConfig::load_iss_scenarios(BASE + "ofat/datasets/iss.csv");
-    auto ees     = SimulationConfig::load_ees_scenarios(BASE + "ofat/datasets/ees.csv");
-    auto cb      = SimulationConfig::load_circuit_breaker_scenarios(BASE + "ofat/datasets/circuit-breaker.csv");
+    auto cameras = SimulationConfig::load_camera_scenarios(BASE + "analises/ofat/datasets/cameras.csv");
+    auto iss     = SimulationConfig::load_iss_scenarios(BASE + "analises/ofat/datasets/iss.csv");
+    auto ees     = SimulationConfig::load_ees_scenarios(BASE + "analises/ofat/datasets/ees.csv");
+    auto cb      = SimulationConfig::load_circuit_breaker_scenarios(BASE + "analises/ofat/datasets/circuit-breaker.csv");
 
-    std::ofstream results(BASE + "ofat/results/results-ofat.csv");
+    std::ofstream results(BASE + "analises/ofat/results/results-ofat.csv");
     results << "cenario,cenario_cameras,cenario_iss,cenario_cb,cenario_ees,fallback,"
             << SimulationMetrics::csv_header() << "\n";
 
