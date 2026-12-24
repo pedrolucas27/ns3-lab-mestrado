@@ -1,12 +1,13 @@
-# Configuração do OFAT: um fator varia por vez e os demais ficam no valor `base`.
+# Configuração do OFAT: um fator varia por vez e os demais ficam no valor "base".
 #
 # Para cada fator:
 #   base   = valor usado enquanto os outros fatores variam
 #   niveis = valores a testar (o valor base é incluído automaticamente; [] = fator fixo)
 
-# Fatores a simular. [] = todos os que têm níveis.
-# Ex.: fatores = ["harvest_value", "failure_rate_threshold"]
 fatores = []
+
+# Tipos de fallback do CB: ficam fixos, com um OFAT completo e um resumo para cada um.
+fallbacks = ["masking", "fail_fast"]
 
 [cameras]
 initial_energy          = { base = 100.0, niveis = [40.0, 60.0, 80.0] }
@@ -16,7 +17,7 @@ energy_per_transmission = { base = 10.0,  niveis = [5.0, 6.0, 7.5, 12.5, 15.0, 2
 min_energy_threshold    = { base = 30.0,  niveis = [10.0, 20.0, 40.0, 50.0] }
 harvest_value           = { base = 10.0,  niveis = [5.0, 7.5, 12.5, 15.0, 20.0, 25.0] }
 harvest_interval        = { base = 10.0,  niveis = [5.0, 6.0, 7.5, 8.0, 9.0, 15.0, 20.0] }
-recording_interval      = { base = 30.0,  niveis = [10.0, 15.0, 20.0, 60.0, 120.0] }
+recording_interval      = { base = 30.0,  niveis = [5.0, 15.0, 20.0, 60.0, 120.0] }
 
 [ees]
 requests_total   = { base = 1000, niveis = [250, 500, 2000, 4000] }
@@ -32,4 +33,3 @@ window_duration              = { base = 120.0, niveis = [30.0, 60.0, 90.0, 180.0
 failure_rate_threshold       = { base = 0.5,   niveis = [0.3, 0.4, 0.55, 0.6, 0.65, 0.7] }
 minimum_number_of_calls      = { base = 10,    niveis = [5, 20, 40, 60] }
 permitted_calls_in_half_open = { base = 5,     niveis = [3, 6, 9, 15] }
-fallback                     = { base = "masking", niveis = ["fail_fast"] }

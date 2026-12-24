@@ -7,6 +7,10 @@
 #include <chrono>
 #include <iomanip>
 #include <iostream>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
 
 using namespace ns3;
 
@@ -17,8 +21,18 @@ static double elapsed_minutes(Clock::time_point start) {
 }
 
 // OFAT: mantém o ponto base (tudo 0) e as combinações com um único fator alterado.
-static bool is_ofat(const ScenarioCombination& c) {
-    return (c.camera_scenario != 0) + (c.iss_scenario != 0) + (c.ees_scenario != 0) + (c.cb_scenario > 0) <= 1;
+static bool is_ofat(const ScenarioCombination& c, bool varies_cb = false) {
+    return (c.camera_scenario != 0) + (c.iss_scenario != 0) + (c.ees_scenario != 0) + varies_cb <= 1;
+}
+
+// O fallback é fixo em cada OFAT: o primeiro cenário de CB de cada tipo é o ponto base dele.
+static std::set<int> cb_base_scenarios(const std::map<int, std::vector<CircuitBreakerConfig>>& cb) {
+    std::set<int> bases;
+    std::set<std::string> fallbacks;
+    for (const auto& [scenario, config] : cb) {
+        if (fallbacks.insert(config.front().fallback).second) bases.insert(scenario);
+    }
+    return bases;
 }
 
 // O gateway_timeout só é usado com o CB no gateway; nos demais cenários, variá-lo repete o ponto base.
@@ -36,6 +50,7 @@ int main() {
     auto iss     = SimulationConfig::load_iss_scenarios(BASE + "analises/ofat/datasets/iss.csv");
     auto ees     = SimulationConfig::load_ees_scenarios(BASE + "analises/ofat/datasets/ees.csv");
     auto cb      = SimulationConfig::load_circuit_breaker_scenarios(BASE + "analises/ofat/datasets/circuit-breaker.csv");
+    const auto cb_bases = cb_base_scenarios(cb);
 
     std::ofstream results(BASE + "analises/ofat/results/results-ofat.csv");
     results << "cenario,cenario_cameras,cenario_iss,cenario_cb,cenario_ees,fallback,"
@@ -64,7 +79,7 @@ int main() {
     auto cenarios_gateway_cb = SimulationConfig::combine_scenarios(cameras, iss, cb, ees);
     for (int i = 0; i < (int) cenarios_gateway_cb.size(); i++){
         const ScenarioCombination& combination = cenarios_gateway_cb[i];
-        if (!is_ofat(combination)) continue;
+        if (!is_ofat(combination, !cb_bases.count(combination.cb_scenario))) continue;
 
         auto cameras_it = cameras.find(combination.camera_scenario);
         auto iss_it = iss.find(combination.iss_scenario);
@@ -82,7 +97,7 @@ int main() {
     auto cenarios_iss_cb = SimulationConfig::combine_scenarios(cameras, iss, cb, ees);
     for (int i = 0; i < (int) cenarios_iss_cb.size(); i++){
         const ScenarioCombination& combination = cenarios_iss_cb[i];
-        if (!is_ofat(combination)) continue;
+        if (!is_ofat(combination, !cb_bases.count(combination.cb_scenario))) continue;
 
         auto cameras_it = cameras.find(combination.camera_scenario);
         auto iss_it = iss.find(combination.iss_scenario);

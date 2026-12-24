@@ -101,9 +101,9 @@ scenario_index,camera_id,initial_energy,energy_capacity,energy_per_capture,energ
 33,CS#1,100.0,100.0,5.0,10.0,30.0,10.0,20.0,30.0,harvest_interval,20.0
 33,CS#2,100.0,100.0,5.0,10.0,30.0,10.0,20.0,30.0,harvest_interval,20.0
 33,CS#3,100.0,100.0,5.0,10.0,30.0,10.0,20.0,30.0,harvest_interval,20.0
-34,CS#1,100.0,100.0,5.0,10.0,30.0,10.0,10.0,10.0,recording_interval,10.0
-34,CS#2,100.0,100.0,5.0,10.0,30.0,10.0,10.0,10.0,recording_interval,10.0
-34,CS#3,100.0,100.0,5.0,10.0,30.0,10.0,10.0,10.0,recording_interval,10.0
+34,CS#1,100.0,100.0,5.0,10.0,30.0,10.0,10.0,5.0,recording_interval,5.0
+34,CS#2,100.0,100.0,5.0,10.0,30.0,10.0,10.0,5.0,recording_interval,5.0
+34,CS#3,100.0,100.0,5.0,10.0,30.0,10.0,10.0,5.0,recording_interval,5.0
 35,CS#1,100.0,100.0,5.0,10.0,30.0,10.0,10.0,15.0,recording_interval,15.0
 35,CS#2,100.0,100.0,5.0,10.0,30.0,10.0,10.0,15.0,recording_interval,15.0
 35,CS#3,100.0,100.0,5.0,10.0,30.0,10.0,10.0,15.0,recording_interval,15.0
